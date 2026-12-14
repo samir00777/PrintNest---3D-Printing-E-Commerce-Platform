@@ -1,0 +1,131 @@
+// Small fetch wrapper for the PrintNest Django API: JSON in and out, Bearer
+// token, 10-second timeout and friendly ApiError messages.
+
+// VITE_API_BASE_URL comes from the app's .env file (see .env.example).
+const BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
+
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+/** Error thrown for any failed request. `status` is 0 when the server was not reached. */
+export class ApiError extends Error {
+  /**
+   * @param {number} status - HTTP status code, or 0 for network errors and timeouts.
+   * @param {string} message - Friendly message that is safe to show to users.
+   * @param {*} [data=null] - Parsed response body, if there was one.
+   */
+  constructor(status, message, data = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.data = data;
+  }
+}
+
+// Set once per app with configureApi(); module-scoped, not global.
+const settings = {
+  getToken: () => null,
+  onUnauthorized: null,
+};
+
+/**
+ * Connect the API helper to the app (call once in main.js).
+ *
+ * @param {Object} options
+ * @param {() => (string|null)} [options.getToken] - Returns the access token, if any.
+ * @param {(error: ApiError) => void} [options.onUnauthorized] - Called on any 401
+ *   response, e.g. to clear tokens and go to the login page.
+ * @returns {void}
+ */
+export function configureApi({ getToken, onUnauthorized } = {}) {
+  if (getToken) settings.getToken = getToken;
+  if (onUnauthorized) settings.onUnauthorized = onUnauthorized;
+}
+
+/** Pick a readable message from a Django / DRF error body. */
+function messageFrom(data, status) {
+  if (data && typeof data === 'object') {
+    if (typeof data.detail === 'string') return data.detail;
+    if (typeof data.message === 'string') return data.message;
+  }
+  if (status >= 500) return 'The server had a problem. Please try again later.';
+  return `Request failed (${status}).`;
+}
+
+async function readBody(response) {
+  if (response.status === 204) return null;
+  const type = response.headers.get('content-type') || '';
+  if (type.includes('application/json')) return response.json();
+  const text = await response.text();
+  return text || null;
+}
+
+/**
+ * Send a request to the API.
+ *
+ * @param {string} method - "GET", "POST", "PUT", "PATCH" or "DELETE".
+ * @param {string} path - Path after the base URL, e.g. "/health".
+ * @param {Object} [options]
+ * @param {*} [options.body] - Sent as JSON.
+ * @param {number} [options.timeout=10000] - Milliseconds before giving up.
+ * @returns {Promise<*>} The parsed JSON response (null for 204 No Content).
+ * @throws {ApiError} On a non-2xx response, a network error or a timeout.
+ */
+export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS } = {}) {
+  const headers = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+
+  const token = settings.getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new ApiError(0, 'The server took too long to answer. Please try again.');
+    }
+    // fetch() only throws like this when the server can't be reached at all.
+    throw new ApiError(0, "Can't reach the server");
+  } finally {
+    clearTimeout(timer);
+  }
+
+  let data = null;
+  try {
+    data = await readBody(response);
+  } catch {
+    data = null; // a broken body should not hide the real status code
+  }
+
+  if (!response.ok) {
+    const error = new ApiError(response.status, messageFrom(data, response.status), data);
+    if (response.status === 401 && settings.onUnauthorized) settings.onUnauthorized(error);
+    throw error;
+  }
+  return data;
+}
+
+/**
+ * API shortcuts, e.g. `await api.get('/health')` or `await api.post('/orders/', order)`.
+ * Each returns a Promise of the parsed JSON and throws ApiError on failure.
+ */
+export const api = {
+  /** @param {string} path @returns {Promise<*>} */
+  get: (path, options) => request('GET', path, options),
+  /** @param {string} path @param {*} body @returns {Promise<*>} */
+  post: (path, body, options) => request('POST', path, { ...options, body }),
+  /** @param {string} path @param {*} body @returns {Promise<*>} */
+  put: (path, body, options) => request('PUT', path, { ...options, body }),
+  /** @param {string} path @param {*} body @returns {Promise<*>} */
+  patch: (path, body, options) => request('PATCH', path, { ...options, body }),
+  /** @param {string} path @returns {Promise<*>} */
+  delete: (path, options) => request('DELETE', path, options),
+};
