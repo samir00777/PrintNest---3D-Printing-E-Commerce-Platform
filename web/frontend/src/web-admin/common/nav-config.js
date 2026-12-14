@@ -1,0 +1,13 @@
+// Admin modules: one sidebar item (and one route) per module.
+
+/** Sidebar items, in display order. */
+export const SIDEBAR_ITEMS = [
+  { label: 'Dashboard', href: '#/admin/dashboard', icon: 'speedometer2' },
+  { label: 'Products', href: '#/admin/products', icon: 'box-seam' },
+  { label: 'Orders', href: '#/admin/orders', icon: 'receipt' },
+  { label: 'Custom requests', href: '#/admin/custom-requests', icon: 'rulers' },
+  { label: 'Reviews', href: '#/admin/reviews', icon: 'star' },
+  { label: 'Content & FAQ', href: '#/admin/content', icon: 'file-earmark-text' },
+  { label: 'Store settings', href: '#/admin/settings', icon: 'gear' },
+  { label: 'AI assistant', href: '#/admin/ai-assistant', icon: 'stars' },
+];

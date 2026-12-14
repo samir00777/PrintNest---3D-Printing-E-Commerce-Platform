@@ -1,7 +1,0 @@
-/* Tailwind entry for the user panel.
-   Design tokens come from shared-ui so all three apps look the same. */
-@import "tailwindcss";
-@import "../../../shared-ui/styles/theme.css";
-
-/* Also scan shared-ui components for class names (they live outside src/). */
-@source "../../../shared-ui";
