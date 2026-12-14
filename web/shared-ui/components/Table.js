@@ -122,11 +122,13 @@ export function Table({ columns, rows = [], actions = [], caption, rowLabel, emp
 
     // tabindex + role + label let keyboard users focus the box and scroll it
     // with the arrow keys when the table is wider than the screen.
+    // `relative` keeps absolutely positioned children (the sr-only "Actions"
+    // label) inside the scroll box; without it they widen the whole page.
     wrapper.append(
       createEl(
         'div',
         {
-          class: 'overflow-x-auto rounded-card border border-line bg-white shadow-soft',
+          class: 'relative overflow-x-auto rounded-card border border-line bg-white shadow-soft',
           role: 'region',
           'aria-label': caption || 'Table',
           tabindex: '0',
