@@ -64,6 +64,10 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # PrintNest apps
     'accounts',
+    'catalog',
+    'orders',
+    'requests_app',
+    'content',
 ]
 
 MIDDLEWARE = [
