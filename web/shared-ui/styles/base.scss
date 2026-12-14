@@ -55,3 +55,61 @@
     padding-inline: 1.5rem;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Dialog (components/Dialog.js). Written in SCSS because Tailwind can't style
+// ::backdrop animations well. In the components layer so utilities still win.
+// ---------------------------------------------------------------------------
+@layer components {
+  .pn-dialog {
+    // Tailwind's reset sets margin: 0 on every element, which stops the
+    // browser from centring a modal <dialog>; put the auto margin back.
+    margin: auto;
+    padding: 0;
+    width: calc(100% - 2rem);
+    max-width: 32rem;
+    max-height: calc(100dvh - 2rem);
+    border: 0;
+    border-radius: var(--radius-card);
+    background-color: white;
+    color: var(--color-ink-900);
+    box-shadow: 0 20px 48px rgb(15 23 42 / 0.25);
+
+    &[open] {
+      animation: pn-dialog-in 0.18s ease-out;
+    }
+
+    &::backdrop {
+      background-color: rgb(15 23 42 / 0.55);
+      animation: pn-fade-in 0.18s ease-out;
+    }
+
+    &__box {
+      padding: 1.25rem;
+
+      @media (min-width: 640px) {
+        padding: 1.5rem;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      &[open],
+      &::backdrop {
+        animation: none;
+      }
+    }
+  }
+
+  @keyframes pn-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes pn-dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+}
