@@ -1,0 +1,2 @@
+# Normalise line endings so Windows and macOS/Linux commits look the same
+* text=auto eol=lf

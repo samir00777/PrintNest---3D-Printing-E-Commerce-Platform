@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local database and uploaded/collected files
+*.sqlite3
+backend/media/
+backend/staticfiles/
+
+# Node / Vite
+node_modules/
+dist/
+
+# Secrets: real env files are never committed, only the examples
+.env
+.env.*
+!.env.example
+*service-account*.json
+*serviceAccount*.json
+firebase-adminsdk*.json
+*.pem
+*.key
+
+# OS files
+.DS_Store
+Thumbs.db
