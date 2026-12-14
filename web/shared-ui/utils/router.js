@@ -34,7 +34,9 @@ const MAX_REDIRECTS = 5;
  *
  * @param {Object} options
  * @param {Object<string, Route>} options.routes - Keys are paths like "/" or "/shop".
- * @param {HTMLElement} options.container - Where pages are drawn (usually <main>).
+ * @param {HTMLElement|((to: RouteContext & {route: Route|null}) => HTMLElement)} options.container -
+ *   Where pages are drawn (usually <main>). Pass a function to pick it per
+ *   page, e.g. when the shop and the admin use different layouts.
  * @param {(container: HTMLElement, ctx: RouteContext) => void} [options.notFound] -
  *   Draws the 404 page for unknown routes.
  * @param {(to: RouteContext & {route: Route}) => (boolean|string)} [options.beforeEach] -
@@ -127,12 +129,14 @@ export function createRouter({ routes, container, notFound, beforeEach, afterEac
       }
     }
 
-    container.replaceChildren();
+    // The page's <main>: fixed, or chosen per page (shop layout vs admin layout).
+    const outlet = typeof container === 'function' ? container({ ...ctx, route }) : container;
+    outlet.replaceChildren();
     document.title = route ? `${route.title} · ${appName}` : `Page not found · ${appName}`;
 
     let rendering;
     try {
-      rendering = route ? route.render(container, ctx) : (notFound || defaultNotFound)(container, ctx);
+      rendering = route ? route.render(outlet, ctx) : (notFound || defaultNotFound)(outlet, ctx);
     } catch (error) {
       rendering = Promise.reject(error);
     }
@@ -141,15 +145,15 @@ export function createRouter({ routes, container, notFound, beforeEach, afterEac
     Promise.resolve(rendering).catch((error) => {
       console.error('Page failed to render:', error);
       if (myId === navigationId) {
-        container.replaceChildren(textBlock('Something went wrong', 'This page could not be shown. Please try again.'));
+        outlet.replaceChildren(textBlock('Something went wrong', 'This page could not be shown. Please try again.'));
       }
     });
 
     if (!firstRender) {
       // Move focus to the new page so keyboard and screen-reader users start there.
       window.scrollTo?.(0, 0);
-      if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
-      container.focus({ preventScroll: true });
+      if (!outlet.hasAttribute('tabindex')) outlet.setAttribute('tabindex', '-1');
+      outlet.focus({ preventScroll: true });
     }
     firstRender = false;
 
