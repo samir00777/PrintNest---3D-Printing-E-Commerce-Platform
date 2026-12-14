@@ -62,6 +62,8 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # PrintNest apps
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -122,6 +124,11 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+
+# Use our own user model. It must be set before the first migrate,
+# because changing it later means rebuilding the database.
+AUTH_USER_MODEL = "accounts.User"
 
 
 # Internationalization
