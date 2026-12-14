@@ -88,10 +88,12 @@ export function Form({ fields, onSubmit, submitText = 'Submit', extraActions = [
     return !firstInvalid;
   };
 
-  // After a field has shown an error, re-check it when the user leaves it,
-  // so the message goes away as soon as it is fixed.
+  // After a field has shown an error, re-check it while the user types, so the
+  // message goes away as soon as it is fixed. (Not on blur: clearing the
+  // message on blur moves the submit button up while it is being clicked,
+  // and the click can miss it.)
   fields.forEach((field, i) => {
-    inputs[i].input.addEventListener('blur', () => {
+    inputs[i].input.addEventListener('input', () => {
       if (inputs[i].input.getAttribute('aria-invalid') === 'true') {
         inputs[i].setError(validateField(field, inputs[i].getValue()));
       }
