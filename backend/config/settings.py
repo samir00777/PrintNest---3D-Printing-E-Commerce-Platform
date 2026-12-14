@@ -85,7 +85,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# Only the three local frontends (Vite dev servers) may call the API from
+# Only our frontend (the Vite dev server on port 5173) may call the API from
 # the browser. The list comes from .env so production can use real domains.
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 
