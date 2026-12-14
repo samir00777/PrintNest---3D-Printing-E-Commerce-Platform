@@ -1,6 +1,6 @@
 """Tests for project-wide settings and endpoints (CORS, health check)."""
 
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 
 ALLOWED = "http://localhost:5173"
 
@@ -26,3 +26,20 @@ class CorsTests(TestCase):
         """Any other site gets no CORS header, so the browser blocks it."""
         response = self.preflight("https://evil.example.com")
         self.assertNotIn("Access-Control-Allow-Origin", response.headers)
+
+
+class HealthEndpointTests(TestCase):
+    """GET /api/health is the frontends' "is the backend up?" check."""
+
+    def test_get_returns_ok_json(self):
+        """GET answers 200 with {"status": "ok"}."""
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+
+    def test_post_is_not_allowed(self):
+        """Other methods get 405 Method Not Allowed."""
+        # enforce_csrf_checks makes the test behave like a real browser call.
+        client = Client(enforce_csrf_checks=True)
+        response = client.post("/api/health")
+        self.assertEqual(response.status_code, 405)
