@@ -1,5 +1,6 @@
 // Small fetch wrapper for the PrintNest Django API: JSON in and out, Bearer
-// token, 10-second timeout and friendly ApiError messages.
+// token (renewed once when it has expired), 10-second timeout and friendly
+// ApiError messages.
 
 // VITE_API_BASE_URL comes from the .env file in the project root (see .env.example).
 /** The API address every request goes to, e.g. "http://127.0.0.1:8000/api". */
@@ -30,6 +31,7 @@ export class ApiError extends Error {
 // Set once per app with configureApi(); module-scoped, not global.
 const settings = {
   getToken: () => null,
+  refreshToken: null,
   onUnauthorized: null,
 };
 
@@ -38,20 +40,46 @@ const settings = {
  *
  * @param {Object} options
  * @param {() => (string|null)} [options.getToken] - Returns the access token, if any.
- * @param {(error: ApiError) => void} [options.onUnauthorized] - Called on any 401
- *   response, e.g. to clear tokens and go to the login page.
+ * @param {() => Promise<boolean>} [options.refreshToken] - Gets a new access token
+ *   from Django; resolves true if it worked. Tried once when a request gets a 401.
+ * @param {(error: ApiError) => void} [options.onUnauthorized] - Called when a 401
+ *   can't be fixed by a refresh, e.g. to clear tokens and go to the login page.
  * @returns {void}
  */
-export function configureApi({ getToken, onUnauthorized } = {}) {
+export function configureApi({ getToken, refreshToken, onUnauthorized } = {}) {
   if (getToken) settings.getToken = getToken;
+  if (refreshToken) settings.refreshToken = refreshToken;
   if (onUnauthorized) settings.onUnauthorized = onUnauthorized;
 }
 
-/** Pick a readable message from a Django / DRF error body. */
+// Several requests can get a 401 at the same time; they share one refresh.
+let refreshing = null;
+
+function refreshOnce() {
+  if (!settings.refreshToken) return Promise.resolve(false);
+  if (!refreshing) {
+    refreshing = settings
+      .refreshToken()
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+/**
+ * Pick a readable message from a Django / DRF error body: "detail", or the
+ * field messages Django sent, e.g. { items: ["Only 5 left of Vase."] }.
+ */
 function messageFrom(data, status) {
   if (data && typeof data === 'object') {
     if (typeof data.detail === 'string') return data.detail;
     if (typeof data.message === 'string') return data.message;
+    const messages = Object.values(data)
+      .flat()
+      .filter((value) => typeof value === 'string');
+    if (messages.length) return messages.join(' ');
   }
   if (status >= 500) return 'The server had a problem. Please try again later.';
   return `Request failed (${status}).`;
@@ -65,20 +93,8 @@ async function readBody(response) {
   return text || null;
 }
 
-/**
- * Send a request to the API.
- *
- * @param {string} method - "GET", "POST", "PUT", "PATCH" or "DELETE".
- * @param {string} path - Path after the base URL, e.g. "/health".
- * @param {Object} [options]
- * @param {*} [options.body] - Sent as JSON.
- * @param {number} [options.timeout=10000] - Milliseconds before giving up.
- * @param {boolean} [options.auth=true] - Send the login token (false for public
- *   checks like /health, so a stale token can never log the user out).
- * @returns {Promise<*>} The parsed JSON response (null for 204 No Content).
- * @throws {ApiError} On a non-2xx response, a network error or a timeout.
- */
-export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS, auth = true } = {}) {
+/** One fetch: build the request, wait for the answer, throw ApiError on failure. */
+async function send(method, path, { body, timeout, auth }) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -113,12 +129,41 @@ export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS
     data = null; // a broken body should not hide the real status code
   }
 
-  if (!response.ok) {
-    const error = new ApiError(response.status, messageFrom(data, response.status), data);
-    if (response.status === 401 && auth && settings.onUnauthorized) settings.onUnauthorized(error);
+  if (!response.ok) throw new ApiError(response.status, messageFrom(data, response.status), data);
+  return data;
+}
+
+/**
+ * Send a request to the API.
+ *
+ * On a 401 (expired login) it asks Django for a new token once and repeats
+ * the request. If that fails, the app is told (onUnauthorized) and the
+ * request is tried once more without a token, so public data still loads.
+ *
+ * @param {string} method - "GET", "POST", "PUT", "PATCH" or "DELETE".
+ * @param {string} path - Path after the base URL, e.g. "/health".
+ * @param {Object} [options]
+ * @param {*} [options.body] - Sent as JSON.
+ * @param {number} [options.timeout=10000] - Milliseconds before giving up.
+ * @param {boolean} [options.auth=true] - Send the login token (false for public
+ *   checks like /health and for the login calls themselves, so a wrong
+ *   password or a stale token can never log the user out).
+ * @returns {Promise<*>} The parsed JSON response (null for 204 No Content).
+ * @throws {ApiError} On a non-2xx response, a network error or a timeout.
+ */
+export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS, auth = true } = {}) {
+  try {
+    return await send(method, path, { body, timeout, auth });
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401 || !auth || !settings.getToken()) throw error;
+
+    if (await refreshOnce()) return send(method, path, { body, timeout, auth });
+
+    settings.onUnauthorized?.(error);
+    // The app has logged out: try again as a visitor (works for public data).
+    if (!settings.getToken()) return send(method, path, { body, timeout, auth: false });
     throw error;
   }
-  return data;
 }
 
 /**

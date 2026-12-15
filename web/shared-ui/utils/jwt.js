@@ -82,8 +82,11 @@ export function isTokenExpired(token = getAccessToken()) {
 }
 
 /**
- * @returns {boolean} true if there is an access token that has not expired.
+ * Logged in = the access token is still valid, or it can be renewed with a
+ * refresh token that is still valid (api.js renews it when needed).
+ *
+ * @returns {boolean}
  */
 export function isLoggedIn() {
-  return !isTokenExpired(getAccessToken());
+  return !isTokenExpired(getAccessToken()) || !isTokenExpired(getRefreshToken());
 }

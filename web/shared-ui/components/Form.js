@@ -11,13 +11,18 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * @typedef {Object} FormField
  * @property {string} name - Key in the submitted values.
  * @property {string} label
- * @property {string} [type='text'] - Any Input type, e.g. "email", "password", "textarea".
+ * @property {string} [type='text'] - Any Input type, e.g. "email", "password", "number",
+ *   "textarea" or "select".
  * @property {boolean} [required=false]
  * @property {number} [minLength] - Minimum number of characters.
  * @property {string} [placeholder]
  * @property {string} [helperText]
  * @property {string} [autocomplete]
  * @property {string} [value] - Starting value.
+ * @property {Array<{value: string, label: string}>} [options] - Choices for "select".
+ * @property {number} [min] - Smallest number allowed (type "number").
+ * @property {number} [max] - Largest number allowed (type "number").
+ * @property {string} [step] - e.g. "0.01" for prices (type "number").
  */
 
 /**
@@ -33,6 +38,13 @@ export function validateField(field, value) {
   if (field.type === 'email' && !EMAIL_PATTERN.test(value)) return 'Enter a valid email address.';
   if (field.minLength && value.length < field.minLength) {
     return `${field.label} must be at least ${field.minLength} characters.`;
+  }
+  if (field.type === 'number') {
+    // Quick hints only; Django checks the numbers again.
+    const number = Number(value);
+    if (Number.isNaN(number)) return `${field.label} must be a number.`;
+    if (field.min !== undefined && number < field.min) return `${field.label} must be at least ${field.min}.`;
+    if (field.max !== undefined && number > field.max) return `${field.label} must be at most ${field.max}.`;
   }
   return '';
 }

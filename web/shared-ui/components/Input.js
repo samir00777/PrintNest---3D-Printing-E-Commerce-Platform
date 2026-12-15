@@ -1,5 +1,5 @@
-// Input component: a labelled text field (or textarea) with helper text and
-// an accessible error message linked through aria-describedby.
+// Input component: a labelled text field (or textarea / select) with helper
+// text and an accessible error message linked through aria-describedby.
 import { createEl } from '../utils/dom.js';
 
 // Gives every field a unique id, so labels and messages link to the right input.
@@ -16,14 +16,19 @@ const FIELD_CLASSES =
  * @param {Object} options
  * @param {string} options.label - Visible label text (always shown, never only a placeholder).
  * @param {string} options.name - Field name, used as the key in form values.
- * @param {string} [options.type='text'] - Input type ("text", "email", "password"...)
- *   or "textarea" for multi-line text.
+ * @param {string} [options.type='text'] - Input type ("text", "email", "password",
+ *   "number"...), "textarea" for multi-line text or "select" for a drop-down.
+ * @param {Array<{value: string, label: string}>} [options.options] - Choices for "select".
  * @param {string} [options.placeholder]
  * @param {boolean} [options.required=false]
  * @param {string} [options.helperText] - Hint shown under the field.
  * @param {string} [options.value] - Starting value.
  * @param {string} [options.autocomplete] - Browser autofill hint, e.g. "email".
  * @param {string} [options.id] - Custom id; one is generated if missing.
+ * @param {number} [options.min] - Smallest value for "number" fields.
+ * @param {number} [options.max] - Largest value for "number" fields.
+ * @param {string} [options.step] - Step for "number" fields, e.g. "0.01" for prices.
+ * @param {string} [options.inputmode] - Phone keyboard hint, e.g. "numeric".
  * @returns {HTMLDivElement} Wrapper element with extra methods:
  *   `setError(msg)`, `getValue()`, `setValue(value)` and the `input` property.
  */
@@ -37,6 +42,11 @@ export function Input({
   value,
   autocomplete,
   id,
+  options = [],
+  min,
+  max,
+  step,
+  inputmode,
 } = {}) {
   idCounter += 1;
   const inputId = id || `field-${name || 'input'}-${idCounter}`;
@@ -50,16 +60,27 @@ export function Input({
   ]);
 
   const isTextarea = type === 'textarea';
-  const input = createEl(isTextarea ? 'textarea' : 'input', {
-    id: inputId,
-    name,
-    type: isTextarea ? null : type,
-    rows: isTextarea ? 4 : null,
-    placeholder,
-    required,
-    autocomplete,
-    class: FIELD_CLASSES,
-  });
+  const isSelect = type === 'select';
+  const tag = isTextarea ? 'textarea' : isSelect ? 'select' : 'input';
+  const input = createEl(
+    tag,
+    {
+      id: inputId,
+      name,
+      type: isTextarea || isSelect ? null : type,
+      rows: isTextarea ? 4 : null,
+      placeholder: isSelect ? null : placeholder,
+      required,
+      autocomplete,
+      min,
+      max,
+      step,
+      inputmode,
+      class: FIELD_CLASSES,
+    },
+    // Option labels are set as text, so API values can't inject HTML.
+    isSelect ? options.map((option) => createEl('option', { value: option.value, text: option.label })) : [],
+  );
   if (value !== undefined && value !== null) input.value = value;
 
   const helperEl = helperText
@@ -98,7 +119,7 @@ export function Input({
    *
    * @returns {string}
    */
-  wrapper.getValue = () => (type === 'password' ? input.value : input.value.trim());
+  wrapper.getValue = () => (type === 'password' ? input.value : String(input.value).trim());
 
   /**
    * Change the field's value.
