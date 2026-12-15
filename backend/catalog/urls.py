@@ -1,6 +1,12 @@
-"""URL routes for the catalog API (products, categories and materials)."""
+"""URL routes for the catalog API (mounted at /api/catalog/)."""
+
+from rest_framework.routers import SimpleRouter
+
+from . import views
 
 app_name = "catalog"
 
-# TODO(week-2): add catalog endpoints.
-urlpatterns = []
+router = SimpleRouter()
+router.register("products", views.ProductViewSet, basename="product")
+
+urlpatterns = router.urls
