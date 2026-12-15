@@ -64,7 +64,8 @@ class Order(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    # TODO(week-3): payment and delivery charges.
+    # The total includes delivery (see DELIVERY_FEE in services.py).
+    # TODO(week-3): online payment.
 
     class Meta:
         ordering = ["-created_at"]

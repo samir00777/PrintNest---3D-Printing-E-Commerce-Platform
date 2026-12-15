@@ -15,6 +15,12 @@ from catalog.models import Product
 
 from .models import Order, OrderItem, OrderStatus
 
+# How customers get their order and pay for it, for now: free delivery, and
+# they pay when it arrives. Change these here; the cart page only shows them.
+# TODO(week-3): online payment.
+DELIVERY_FEE = Decimal("0.00")
+PAYMENT_NOTE = "Pay on delivery: cash or UPI when your order arrives."
+
 
 @dataclass
 class CartLine:
@@ -68,8 +74,18 @@ def price_cart(items, lock=False):
 
 
 def cart_total(lines):
-    """Sum of all line totals."""
+    """Sum of all line totals (the items only, without delivery)."""
     return sum((line.line_total for line in lines), Decimal("0"))
+
+
+def delivery_fee(lines):
+    """What delivery costs for these lines (0 for an empty cart)."""
+    return DELIVERY_FEE if lines else Decimal("0")
+
+
+def order_total(lines):
+    """What the customer pays: the items plus delivery."""
+    return cart_total(lines) + delivery_fee(lines)
 
 
 @transaction.atomic
@@ -93,7 +109,7 @@ def place_order(user, items, delivery):
     if problems:
         raise ValidationError({"items": problems})
 
-    order = Order.objects.create(user=user, total=cart_total(lines), **delivery)
+    order = Order.objects.create(user=user, total=order_total(lines), **delivery)
     for line in lines:
         OrderItem.objects.create(
             order=order,

@@ -214,6 +214,9 @@ class CartPreviewTests(OrderTestCase):
         response = self.client.post(PREVIEW, {"items": items}, format="json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total"], "1947.50")
+        # Delivery is free for now and the customer pays on delivery.
+        self.assertEqual((response.data["subtotal"], response.data["delivery_fee"]), ("1947.50", "0.00"))
+        self.assertIn("Pay on delivery", response.data["payment_note"])
         self.assertTrue(response.data["can_order"])
         self.assertEqual(response.data["lines"][0]["product_name"], "Spiral vase")
         self.assertEqual(response.data["lines"][0]["line_total"], "1798.00")

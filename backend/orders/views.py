@@ -19,7 +19,7 @@ from .serializers import (
     TrackedOrderSerializer,
     TrackOrderSerializer,
 )
-from .services import cart_total, change_status, price_cart
+from .services import PAYMENT_NOTE, cart_total, change_status, delivery_fee, order_total, price_cart
 
 
 class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -116,14 +116,17 @@ class CartPreviewView(APIView):
     authentication_classes = []
 
     def post(self, request):
-        """Answer {"lines": [...], "total": "...", "can_order": bool}."""
+        """Answer {"lines", "subtotal", "delivery_fee", "total", "payment_note", "can_order"}."""
         cart = CartPreviewSerializer(data=request.data)
         cart.is_valid(raise_exception=True)
         lines = price_cart(cart.validated_data["items"])
         return Response(
             {
                 "lines": CartLineSerializer(lines, many=True, context={"request": request}).data,
-                "total": f"{cart_total(lines):.2f}",
+                "subtotal": f"{cart_total(lines):.2f}",
+                "delivery_fee": f"{delivery_fee(lines):.2f}",
+                "total": f"{order_total(lines):.2f}",
+                "payment_note": PAYMENT_NOTE,
                 "can_order": bool(lines) and not any(line.problem for line in lines),
             }
         )
