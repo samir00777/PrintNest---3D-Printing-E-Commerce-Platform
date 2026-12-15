@@ -7,6 +7,9 @@ Staff manage everything from an admin panel.
 ## Project parts
 
 The project runs as **two servers**: the Django API and one frontend app.
+**Django does the work**: it stores the data and checks every rule (logins,
+staff rights, prices, totals, stock, order and quote steps). The frontend only
+shows what the API sends and sends back what the user typed.
 
 | Part | Folder | Dev port | URLs |
 |---|---|---|---|
@@ -24,7 +27,7 @@ Frontend areas (one app, hash routes):
 
 ## Tech stack
 
-- Backend: Python 3.12+, Django 5.2 LTS, SQLite (local)
+- Backend: Python 3.12+, Django 5.2 LTS, Django REST framework, Simple JWT (login tokens), SQLite (local)
 - Frontend: HTML, vanilla JavaScript (ES modules), Tailwind CSS v4, SCSS, Bootstrap Icons
 - Build tools: Node.js + npm with Vite (no Node server)
 
@@ -52,6 +55,10 @@ copy .env.example .env
 .venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(50))"
 
 .venv\Scripts\python backend\manage.py migrate
+# A staff account for the admin pages (asks for email, username, password):
+.venv\Scripts\python backend\manage.py createsuperuser
+# Optional: demo products and FAQ entries (safe to run again):
+.venv\Scripts\python backend\manage.py seed_demo
 
 cd web\frontend
 npm install
@@ -67,10 +74,12 @@ Run both servers (one terminal, from the project root):
 Then open http://localhost:5173 (the API is on http://127.0.0.1:8000).
 Press **Ctrl+C** once to stop both. `run.py` first checks the setup and
 tells you the exact command to fix anything that is missing, including a
-port that another program is already using.
+port that another program is already using. It also runs `migrate`, so new
+database tables from a `git pull` are added by themselves.
 
-In development, the login pages have **Dev login** buttons that create a
-fake token (no login API yet).
+- Customers: **Create an account** on the site (`#/register`).
+- Staff: log in at `#/admin/login` with the `createsuperuser` account. The
+  Django admin at http://127.0.0.1:8000/admin/ uses the same account.
 
 You can still start the servers one by one if you prefer (two terminals):
 `cd backend; ..\.venv\Scripts\python manage.py runserver` and
@@ -94,3 +103,31 @@ fix the problem:
 
 You can also open http://127.0.0.1:8000/api/health in the browser: PrintNest
 answers `{"status": "ok", "service": "printnest-api", ...}`.
+
+## API (Django REST framework)
+
+All paths start with http://127.0.0.1:8000/api. In debug mode you can open
+them in the browser to read the data. "Staff" means a user with `is_staff`.
+
+| Path | Who | What |
+|---|---|---|
+| `POST auth/register/`, `auth/login/` | anyone | Create an account / log in with email + password. Answer: `access` + `refresh` tokens and the user. |
+| `POST auth/refresh/`, `auth/logout/` | anyone with a token | New access token (the old refresh token is blocked) / log out. |
+| `GET, PATCH auth/me/` | logged in | Your profile (only the name can change). |
+| `GET catalog/products/` | anyone | Products in the shop; `?search=` and `?material=`. Staff also see hidden ones. |
+| `POST, PATCH, DELETE catalog/products/<id>/` | staff | Add, edit, delete products. |
+| `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`): lines, total, stock problems. |
+| `GET, POST orders/` | logged in | Your orders / place an order. Django works out the total and takes the stock. Staff see all (`?status=`). |
+| `PATCH orders/<id>/` | staff | Next status; only allowed steps (e.g. pending → confirmed). |
+| `POST orders/<id>/cancel/` | owner (while pending) or staff | Cancel; items go back into stock. |
+| `POST orders/track/` | anyone | Order number + email → status. |
+| `GET, POST requests/` | send: anyone, list: logged in | Custom print requests (yours; staff see all). |
+| `PATCH requests/<id>/` | staff | Quote (needs a price), reject, complete, reply. |
+| `POST requests/<id>/accept/`, `decline/` | the customer who asked | Answer a quote. |
+| `GET content/faqs/`, `GET content/settings/` | anyone | FAQ entries and store settings (staff can change them). |
+| `GET dashboard/` | staff | Numbers for the admin dashboard. |
+| `GET choices/` | anyone | Drop-down lists (materials, statuses) from the Django models. |
+
+Login tokens: the access token lasts 30 minutes and the frontend renews it
+with the refresh token (7 days) by itself. Logging out blocks the refresh
+token in Django.
