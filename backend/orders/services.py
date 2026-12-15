@@ -50,6 +50,9 @@ def price_cart(items, lock=False):
     products = Product.objects.filter(pk__in=wanted, is_active=True)
     if lock:
         products = products.select_for_update()
+    else:
+        # Preview only: also fetch the category for the cart pictures.
+        products = products.select_related("category")
     products = products.in_bulk()
 
     lines = []

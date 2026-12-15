@@ -215,6 +215,9 @@ class CartPreviewTests(OrderTestCase):
         self.assertTrue(response.data["can_order"])
         self.assertEqual(response.data["lines"][0]["product_name"], "Spiral vase")
         self.assertEqual(response.data["lines"][0]["line_total"], "1798.00")
+        # Picture info for the cart: no photo and no category -> default icon.
+        self.assertIsNone(response.data["lines"][0]["image"])
+        self.assertEqual(response.data["lines"][0]["category_icon"], "box-seam")
         self.assertEqual(Order.objects.count(), 0)
 
     def test_preview_shows_problems_per_line(self):

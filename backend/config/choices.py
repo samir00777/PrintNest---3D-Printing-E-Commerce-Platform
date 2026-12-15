@@ -10,7 +10,8 @@ from rest_framework.views import APIView
 
 from catalog.models import Material
 from orders.models import OrderStatus
-from requests_app.models import RequestStatus
+from catalog.views import SORT_LABELS
+from requests_app.models import RequestKind, RequestStatus
 
 
 def as_options(choices):
@@ -19,7 +20,7 @@ def as_options(choices):
 
 
 class ChoicesView(APIView):
-    """GET /api/choices/ - materials, order statuses and request statuses."""
+    """GET /api/choices/ - materials, statuses, request types and shop sort orders."""
 
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -31,5 +32,7 @@ class ChoicesView(APIView):
                 "materials": as_options(Material),
                 "order_statuses": as_options(OrderStatus),
                 "request_statuses": as_options(RequestStatus),
+                "request_kinds": as_options(RequestKind),
+                "product_sorts": [{"value": value, "label": label} for value, label in SORT_LABELS.items()],
             }
         )

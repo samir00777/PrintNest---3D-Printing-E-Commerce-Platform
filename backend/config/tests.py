@@ -84,24 +84,30 @@ class DashboardSummaryTests(ApiTestCase):
 
     def test_counts_and_sales(self):
         """Products, orders to handle, request counts; cancelled orders don't count as sales."""
-        from catalog.models import Product
+        from catalog.models import Product, WishlistItem
         from orders.models import Order
         from requests_app.models import CustomRequest
 
-        Product.objects.create(name="A", sku="A1", price="10", stock=0)
+        sold_out = Product.objects.create(name="A", sku="A1", price="10", stock=0)
         Product.objects.create(name="B", sku="B1", price="10", stock=3, is_active=False)
         address = {"full_name": "A", "email": "a@example.com", "phone": "1234567", "address": "x", "city": "y", "postcode": "123"}
         Order.objects.create(total="100.00", **address)
         Order.objects.create(total="50.50", status="shipped", **address)
         Order.objects.create(total="999.00", status="cancelled", **address)
         CustomRequest.objects.create(name="A", email="a@example.com", title="T", description="D")
+        CustomRequest.objects.create(
+            name="A", email="a@example.com", title="A", description="D", kind="restock", product=sold_out
+        )
+        WishlistItem.objects.create(user=make_user("fan@example.com"), product=sold_out)
 
         data = client_for(make_user("boss@example.com", staff=True)).get("/api/dashboard/").data
         self.assertEqual(data["products"], {"shown": 1, "hidden": 1, "out_of_stock": 1})
         self.assertEqual(data["orders"]["to_handle"], 1)
         self.assertEqual(data["orders"]["by_status"]["shipped"], 1)
         self.assertEqual(data["orders"]["sales_total"], "150.50")
-        self.assertEqual(data["custom_requests"]["new"], 1)
+        self.assertEqual(data["custom_requests"]["new"], 2)
+        self.assertEqual(data["custom_requests"]["open_restock"], 1)
+        self.assertEqual(data["most_wished"], [{"id": sold_out.pk, "name": "A", "stock": 0, "saves": 1}])
 
 
 class ChoicesTests(ApiTestCase):
@@ -113,3 +119,5 @@ class ChoicesTests(ApiTestCase):
         self.assertIn({"value": "TPU", "label": "TPU (flexible)"}, data["materials"])
         self.assertEqual(data["order_statuses"][0], {"value": "pending", "label": "Pending"})
         self.assertEqual(len(data["request_statuses"]), 6)
+        self.assertEqual([k["value"] for k in data["request_kinds"]], ["custom", "product", "restock"])
+        self.assertEqual(data["product_sorts"][0], {"value": "name", "label": "Name (A-Z)"})

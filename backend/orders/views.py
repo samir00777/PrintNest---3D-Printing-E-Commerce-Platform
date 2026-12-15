@@ -122,7 +122,7 @@ class CartPreviewView(APIView):
         lines = price_cart(cart.validated_data["items"])
         return Response(
             {
-                "lines": CartLineSerializer(lines, many=True).data,
+                "lines": CartLineSerializer(lines, many=True, context={"request": request}).data,
                 "total": f"{cart_total(lines):.2f}",
                 "can_order": bool(lines) and not any(line.problem for line in lines),
             }
