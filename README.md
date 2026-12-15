@@ -75,3 +75,22 @@ fake token (no login API yet).
 You can still start the servers one by one if you prefer (two terminals):
 `cd backend; ..\.venv\Scripts\python manage.py runserver` and
 `cd web\frontend; npm run dev`.
+
+## Is the frontend connected to the backend?
+
+The home page and the admin dashboard show an **API status** badge. It checks
+`GET /api/health` again every few seconds, so starting or stopping the backend
+shows up by itself (no page reload). During development it also says how to
+fix the problem:
+
+| Badge | Meaning | Fix |
+|---|---|---|
+| API online | The PrintNest API works from this page. | — |
+| API offline | Nothing answers at `VITE_API_BASE_URL`. | Start the backend: `.venv\Scripts\python run.py`. |
+| Wrong server on the API port | Another program (often another project's `runserver`) uses port 8000. On Windows a second `runserver` starts on a busy port **without an error**, but the old one keeps answering. | Stop the other program (Ctrl+C in its terminal), then start PrintNest. |
+| API blocked for this address | PrintNest runs, but this page's address is not in `CORS_ALLOWED_ORIGINS`. | Add the address shown to `CORS_ALLOWED_ORIGINS` in `.env` and restart the backend. |
+| API error | The backend crashed while answering (5xx). | Read the error in the backend terminal. |
+| API not answering | The backend took over 5 seconds. | Restart the backend. |
+
+You can also open http://127.0.0.1:8000/api/health in the browser: PrintNest
+answers `{"status": "ok", "service": "printnest-api", ...}`.
