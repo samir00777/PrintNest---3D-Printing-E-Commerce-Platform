@@ -6,6 +6,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [tailwindcss()],
+  // Read the one .env file in the project root (shared with the backend).
+  // Only VITE_ variables reach the browser, so Django's secret stays hidden.
+  envDir: fileURLToPath(new URL('../..', import.meta.url)),
   resolve: {
     alias: {
       // import { Button } from '@shared/components/Button.js'

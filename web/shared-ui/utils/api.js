@@ -1,7 +1,7 @@
 // Small fetch wrapper for the PrintNest Django API: JSON in and out, Bearer
 // token, 10-second timeout and friendly ApiError messages.
 
-// VITE_API_BASE_URL comes from the app's .env file (see .env.example).
+// VITE_API_BASE_URL comes from the .env file in the project root (see .env.example).
 const BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
 
 const DEFAULT_TIMEOUT_MS = 10_000;

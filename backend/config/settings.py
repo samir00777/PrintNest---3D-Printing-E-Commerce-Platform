@@ -19,9 +19,13 @@ from dotenv import load_dotenv
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Read backend/.env (never committed) so secrets stay out of the code.
+# The project root (one level above backend/) holds the single .env file
+# that both the backend and the frontend read.
+PROJECT_ROOT = BASE_DIR.parent
+
+# Read <project root>/.env (never committed) so secrets stay out of the code.
 # Real environment variables win over values in the file.
-load_dotenv(BASE_DIR / ".env")
+load_dotenv(PROJECT_ROOT / ".env")
 
 
 def env_bool(name, default=False):
@@ -43,8 +47,8 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     # Fail early with a clear message instead of running with a weak key.
     raise ImproperlyConfigured(
-        "DJANGO_SECRET_KEY is not set. Copy backend/.env.example to "
-        "backend/.env and fill it in."
+        "DJANGO_SECRET_KEY is not set. Copy .env.example (project root) to "
+        ".env in the same folder and fill it in."
     )
 
 # SECURITY WARNING: don't run with debug turned on in production!
