@@ -171,6 +171,11 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+# Uploaded files (product photos). Django serves them itself only in debug
+# mode; a real server must serve MEDIA_ROOT in production.
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
