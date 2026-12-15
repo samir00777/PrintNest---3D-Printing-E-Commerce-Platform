@@ -1,6 +1,15 @@
-"""URL routes for the accounts API (login, register, profile)."""
+"""URL routes for the accounts API (mounted at /api/auth/)."""
+
+from django.urls import path
+
+from . import views
 
 app_name = "accounts"
 
-# TODO(week-2): add POST /api/auth/login and /api/auth/register.
-urlpatterns = []
+urlpatterns = [
+    path("register/", views.RegisterView.as_view(), name="register"),
+    path("login/", views.LoginView.as_view(), name="login"),
+    path("refresh/", views.RefreshView.as_view(), name="refresh"),
+    path("logout/", views.LogoutView.as_view(), name="logout"),
+    path("me/", views.MeView.as_view(), name="me"),
+]
