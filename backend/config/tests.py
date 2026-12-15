@@ -102,3 +102,14 @@ class DashboardSummaryTests(ApiTestCase):
         self.assertEqual(data["orders"]["by_status"]["shipped"], 1)
         self.assertEqual(data["orders"]["sales_total"], "150.50")
         self.assertEqual(data["custom_requests"]["new"], 1)
+
+
+class ChoicesTests(ApiTestCase):
+    """GET /api/choices/ (drop-down lists from the models)."""
+
+    def test_lists_come_from_the_models(self):
+        """Public, and each list matches the Django choices."""
+        data = self.client.get("/api/choices/").data
+        self.assertIn({"value": "TPU", "label": "TPU (flexible)"}, data["materials"])
+        self.assertEqual(data["order_statuses"][0], {"value": "pending", "label": "Pending"})
+        self.assertEqual(len(data["request_statuses"]), 6)

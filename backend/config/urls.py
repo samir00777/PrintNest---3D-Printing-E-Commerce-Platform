@@ -6,6 +6,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from . import views
+from .choices import ChoicesView
 from .dashboard import DashboardSummaryView
 
 urlpatterns = [
@@ -17,4 +18,5 @@ urlpatterns = [
     path("api/requests/", include("requests_app.urls")),
     path("api/content/", include("content.urls")),
     path("api/dashboard/", DashboardSummaryView.as_view(), name="dashboard"),
+    path("api/choices/", ChoicesView.as_view(), name="choices"),
 ]
