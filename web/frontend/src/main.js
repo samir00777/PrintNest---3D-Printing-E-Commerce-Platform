@@ -3,17 +3,20 @@
 // - customer pages      #/login, #/orders ...        (user-panel/)
 // - staff admin pages   #/admin/login, #/admin/...   (web-admin/)
 // Shop and customer pages share the site layout; admin pages use the sidebar layout.
+// All data and rules come from the Django API; this app only shows them.
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './styles/tailwind.css';
 import '@shared/styles/base.scss';
 import './styles/app.scss';
 
 import { configureApi } from '@shared/utils/api.js';
+import { currentUser, logout, refreshTokens } from '@shared/utils/auth.js';
 import { qs } from '@shared/utils/dom.js';
-import { clearTokens, decodePayload, getAccessToken, isLoggedIn } from '@shared/utils/jwt.js';
+import { clearTokens, getAccessToken, isLoggedIn } from '@shared/utils/jwt.js';
 import { createRouter } from '@shared/utils/router.js';
 
 // Shop (public website)
+import { cartCount, onCartChange } from './public-website/cart-and-checkout/cart.js';
 import { render as renderCart } from './public-website/cart-and-checkout/index.js';
 import { createLayout as createSiteLayout } from './public-website/common/layout.js';
 import { renderNotFound as renderSiteNotFound } from './public-website/common/not-found.js';
@@ -84,9 +87,11 @@ const routes = {
 const app = qs('#app');
 let router;
 
-const logout = () => {
-  clearTokens();
-  router.navigate(isAdminPath(router.getPath()) ? '/admin/login' : '/login');
+// Logout tells Django to block the refresh token, then shows the login page.
+const logOutAndLeave = async () => {
+  const wasAdmin = isAdminPath(router.getPath());
+  await logout();
+  router.navigate(wasAdmin ? '/admin/login' : '/login');
 };
 
 // Only one layout is on screen at a time; it is rebuilt when the user moves
@@ -98,10 +103,16 @@ function mainFor({ path }) {
   const area = isAdminPath(path) ? 'admin' : 'site';
   if (area !== currentArea) {
     currentArea = area;
-    layout = area === 'admin' ? createAdminLayout(app, { onLogout: logout }) : createSiteLayout(app, { onLogout: logout });
+    layout = area === 'admin' ? createAdminLayout(app, { onLogout: logOutAndLeave }) : createSiteLayout(app, { onLogout: logOutAndLeave });
+    if (area === 'site') layout.setCartCount(cartCount());
   }
   return layout.main;
 }
+
+// Keep the "Cart (n)" count in the header up to date.
+onCartChange(() => {
+  if (currentArea === 'site') layout.setCartCount(cartCount());
+});
 
 router = createRouter({
   container: mainFor,
@@ -117,8 +128,7 @@ router = createRouter({
       layout.setAuthMode(path === '/admin/login');
       layout.topbar.setTitle(title);
       layout.sidebar.setActive(`#${path}`);
-      const user = decodePayload();
-      layout.topbar.setUser(user?.name || user?.username || 'Admin');
+      layout.topbar.setUser(currentUser()?.name || 'Admin');
     } else {
       layout.header.setActive(`#${path}`);
       layout.setLoggedIn(isLoggedIn());
@@ -126,13 +136,21 @@ router = createRouter({
   },
 });
 
-// Every API call sends the token; a 401 means it is no longer valid.
+// Every API call sends the token. When it has expired, api.js asks Django
+// for a new one (refreshTokens). If that fails too, the login is over.
 configureApi({
   getToken: getAccessToken,
+  refreshToken: refreshTokens,
   onUnauthorized: () => {
     clearTokens();
-    const wanted = window.location.hash || '#/';
-    router.navigate(isAdminPath(router.getPath()) ? adminLoginPathFor(wanted) : loginPathFor(wanted));
+    const path = router.getPath();
+    if (routes[path]?.meta?.protected) {
+      // This page needs a login: go to the login page and come back after.
+      const wanted = window.location.hash || '#/';
+      router.navigate(isAdminPath(path) ? adminLoginPathFor(wanted) : loginPathFor(wanted));
+    } else if (currentArea === 'site') {
+      layout.setLoggedIn(false); // public page: stay, just show "Login" again
+    }
   },
 });
 

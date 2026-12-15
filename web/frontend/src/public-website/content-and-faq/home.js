@@ -1,8 +1,6 @@
-// Home page of the public website: hero, API status badge and a
-// "Start a custom print" button that opens a "Coming soon" dialog.
+// Home page of the public website: hero, API status badge and links to
+// the custom print form and the shop.
 import { ApiStatusBadge } from '@shared/components/ApiStatusBadge.js';
-import { Button } from '@shared/components/Button.js';
-import { Dialog } from '@shared/components/Dialog.js';
 import { createEl } from '@shared/utils/dom.js';
 
 /** Simple SVG cube drawing used instead of a photo (no images from the internet). */
@@ -45,17 +43,14 @@ export function render(container, ctx) {
   const apiStatus = ApiStatusBadge();
   ctx.onLeave(apiStatus.stop);
 
-  const customPrintButton = Button({
-    label: 'Start a custom print',
-    icon: 'box-seam',
-    size: 'lg',
-    onClick: () =>
-      Dialog({
-        title: 'Coming soon',
-        body: 'Custom print requests are on the way. Soon you will be able to upload a 3D model, pick a material and get a quote.',
-        actions: [{ label: 'OK', variant: 'primary', autofocus: true }],
-      }).openModal(),
-  });
+  const customPrintLink = createEl(
+    'a',
+    {
+      href: '#/custom-print',
+      class: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn bg-brand-700 px-6 font-medium text-white hover:brightness-95',
+    },
+    [createEl('i', { class: 'bi bi-box-seam', 'aria-hidden': 'true' }), 'Start a custom print'],
+  );
 
   const shopLink = createEl(
     'a',
@@ -86,7 +81,7 @@ export function render(container, ctx) {
           text: 'Shop ready-made prints or send us your own design. We print it, check it and ship it to your door.',
         }),
         createEl('div', { class: 'mt-6 flex flex-wrap gap-2' }, [specChip('0.2 mm layers'), specChip('PLA · PETG · TPU'), specChip('±0.1 mm')]),
-        createEl('div', { class: 'mt-8 flex flex-col gap-3 sm:flex-row' }, [customPrintButton, shopLink]),
+        createEl('div', { class: 'mt-8 flex flex-col gap-3 sm:flex-row' }, [customPrintLink, shopLink]),
       ]),
       createEl('div', { class: 'flex justify-center rounded-card bg-brand-50 p-6' }, heroIllustration()),
     ],

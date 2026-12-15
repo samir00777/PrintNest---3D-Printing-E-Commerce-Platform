@@ -1,11 +1,12 @@
-// Staff login page: email + password form, and dev-only login buttons
-// until the real login API is built.
-import { Button } from '@shared/components/Button.js';
+// Staff login page: Django checks email + password (POST /api/auth/login/)
+// and says whether the account is staff.
 import { Form } from '@shared/components/Form.js';
+import { login, logout } from '@shared/utils/auth.js';
 import { createEl } from '@shared/utils/dom.js';
-import { saveTokens } from '@shared/utils/jwt.js';
 import { safeNextRoute } from '@shared/utils/redirect.js';
 import { DEFAULT_AFTER_LOGIN } from '../common/admin-guard.js';
+
+const NOT_STAFF = "This account doesn't have staff access. Log in with a staff account.";
 
 /**
  * Draw the staff login page.
@@ -16,48 +17,20 @@ import { DEFAULT_AFTER_LOGIN } from '../common/admin-guard.js';
  * @returns {void}
  */
 export function render(container, ctx) {
-  // Return-to-action: go back to the page the admin wanted, if it is safe.
-  const goToNext = () => ctx.router.navigate(safeNextRoute(ctx.query.next, DEFAULT_AFTER_LOGIN), { replace: true });
-
-  const extraActions = [];
-
-  if (import.meta.env.DEV) {
-    // TODO(week-2): replace with POST /api/auth/login and remove these buttons.
-    const devLogin = (payload) => async () => {
-      // Loaded only in dev, so the fake-token code never ships.
-      const { createDevToken } = await import('@shared/utils/dev-token.js');
-      saveTokens(createDevToken(payload));
-      goToNext();
-    };
-    extraActions.push(
-      Button({
-        label: 'Dev login',
-        icon: 'tools',
-        variant: 'secondary',
-        className: 'w-full sm:w-auto',
-        onClick: devLogin({ user_id: 99, username: 'dev-admin', name: 'Dev Admin', is_staff: true }),
-      }),
-      Button({
-        label: 'Dev login as customer',
-        icon: 'person',
-        variant: 'ghost',
-        className: 'w-full sm:w-auto',
-        // A non-staff token, to check that the admin guard blocks it.
-        onClick: devLogin({ user_id: 1, username: 'dev-customer', name: 'Dev Customer', is_staff: false }),
-      }),
-    );
-  }
-
   const form = Form({
     fields: [
       { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username' },
-      { name: 'password', label: 'Password', type: 'password', required: true, minLength: 8, autocomplete: 'current-password' },
+      { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password' },
     ],
     submitText: 'Log in',
-    extraActions,
-    onSubmit: async () => {
-      // TODO(week-2): replace with POST /api/auth/login, then saveTokens() and goToNext().
-      throw new Error('Login is not available yet. It arrives in the next update.');
+    onSubmit: async ({ email, password }) => {
+      const user = await login(email, password);
+      if (!user.is_staff) {
+        // Right password, but a customer account: don't stay logged in here.
+        await logout();
+        throw new Error(NOT_STAFF);
+      }
+      ctx.router.navigate(safeNextRoute(ctx.query.next, DEFAULT_AFTER_LOGIN), { replace: true });
     },
   });
 
@@ -70,11 +43,13 @@ export function render(container, ctx) {
       ]),
       // The admin Topbar (which normally holds the <h1>) is hidden on this page.
       createEl('h1', { class: 'mt-6 text-3xl', text: 'Staff login' }),
-      createEl('p', { class: 'mb-6 mt-2 text-ink-600', text: 'For PrintNest staff only.' }),
+      createEl('p', { class: 'mb-6 mt-2 text-ink-600' }, [
+        'For PrintNest staff only. Make a staff account with ',
+        createEl('code', { class: 'font-mono text-sm', text: 'manage.py createsuperuser' }),
+        '.',
+      ]),
       ctx.query.reason === 'staff' &&
-        createEl('p', { role: 'alert', class: 'mb-4 rounded-btn border border-danger bg-white px-3 py-2 text-sm font-medium text-danger' }, [
-          "This account doesn't have staff access. Log in with a staff account.",
-        ]),
+        createEl('p', { role: 'alert', class: 'mb-4 rounded-btn border border-danger bg-white px-3 py-2 text-sm font-medium text-danger', text: NOT_STAFF }),
       createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, form),
     ]),
   );

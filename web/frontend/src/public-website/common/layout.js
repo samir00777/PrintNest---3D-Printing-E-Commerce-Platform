@@ -21,7 +21,7 @@ const ACTION_CLASSES =
 export function createLayout(root, { onLogout }) {
   const cartCount = createEl('span', { text: '0' });
 
-  // TODO(week-2): read the real cart count from the cart module.
+  // The count is set by main.js from the cart (cart-and-checkout/cart.js).
   const cartLink = createEl('a', { href: '#/cart', class: `${ACTION_CLASSES} text-ink-900` }, [
     createEl('i', { class: 'bi bi-cart3 text-lg', 'aria-hidden': 'true' }),
     // On phones only "(0)" shows next to the icon, so the header fits on one
