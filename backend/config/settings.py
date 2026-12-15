@@ -11,6 +11,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import sys
+from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -68,6 +70,9 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Third-party apps
     'corsheaders',
+    'rest_framework',
+    # Keeps a list of logged-out refresh tokens so they can't be used again.
+    'rest_framework_simplejwt.token_blacklist',
     # PrintNest apps
     'accounts',
     'catalog',
@@ -119,7 +124,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # DJANGO_SQLITE_PATH (optional) lets tests or demos use another file.
+        'NAME': os.getenv("DJANGO_SQLITE_PATH") or BASE_DIR / 'db.sqlite3',
     }
 }
 
@@ -169,3 +175,41 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# Django REST framework: every API view is JSON and uses JWT login tokens.
+# Safe default: a view must be opened up on purpose (AllowAny / read-only).
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+        # The clickable API pages (http://127.0.0.1:8000/api/...) only in debug.
+        *(["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
+    ],
+    # Limits for public forms, so nobody can guess passwords or spam us.
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "20/minute",
+        "public_form": "30/hour",
+    },
+}
+
+# JWT login tokens: a short-lived access token for API calls and a longer
+# refresh token to get a new one. Signed with DJANGO_SECRET_KEY.
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    # Each refresh gives a new refresh token and blocks the old one.
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+    "UPDATE_LAST_LOGIN": True,
+}
+
+# Tests only: a fast (weak) password hasher so the test run takes seconds,
+# not minutes. Real passwords always use Django's strong default hasher.
+if len(sys.argv) > 1 and sys.argv[1] == "test":
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

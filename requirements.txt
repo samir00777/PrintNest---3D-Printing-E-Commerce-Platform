@@ -2,4 +2,6 @@
 # Install into the root .venv:  pip install -r requirements.txt
 Django~=5.2
 django-cors-headers~=4.9
+djangorestframework~=3.16
+djangorestframework-simplejwt~=5.5
 python-dotenv~=1.2
