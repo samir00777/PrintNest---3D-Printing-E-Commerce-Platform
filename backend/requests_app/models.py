@@ -1,10 +1,10 @@
-"""Database models for custom 3D print requests and their quotes."""
+"""Database models for customer requests (custom prints, missing or sold-out products) and their quotes."""
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from catalog.models import Material
+from catalog.models import Material, Product
 
 
 class RequestStatus(models.TextChoices):
@@ -16,6 +16,14 @@ class RequestStatus(models.TextChoices):
     DECLINED = "declined", "Declined by customer"
     REJECTED = "rejected", "Rejected by PrintNest"
     COMPLETED = "completed", "Completed"
+
+
+class RequestKind(models.TextChoices):
+    """What the customer is asking for."""
+
+    CUSTOM = "custom", "Custom design"
+    PRODUCT = "product", "Product not in the shop"
+    RESTOCK = "restock", "Sold-out product"
 
 
 # Steps staff may take from each status (customers accept/decline quotes).
@@ -31,7 +39,7 @@ STAFF_NEXT_STATUSES = {
 
 
 class CustomRequest(models.Model):
-    """A customer's idea for a custom print, and the shop's quote for it."""
+    """A customer's request (own design, a product we don't sell, or a sold-out one) and our quote."""
 
     # Visitors can ask without an account; then user is empty.
     user = models.ForeignKey(
@@ -45,8 +53,14 @@ class CustomRequest(models.Model):
     email = models.EmailField()
     phone = models.CharField(max_length=20, blank=True)
 
+    kind = models.CharField("request type", max_length=10, choices=RequestKind.choices, default=RequestKind.CUSTOM)
+    # Filled for "restock" requests: the sold-out shop product they want.
+    product = models.ForeignKey(
+        Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="requests"
+    )
     title = models.CharField("what to print", max_length=120)
-    description = models.TextField(help_text="Size, colour, use, deadline...")
+    # Required for custom designs and new products (checked in the serializer).
+    description = models.TextField(blank=True, help_text="Size, colour, use, deadline...")
     material = models.CharField(max_length=10, choices=Material.choices, default=Material.PLA)
     quantity = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(1000)])
     model_link = models.URLField("link to 3D model", blank=True, help_text="e.g. a Printables or Drive link to the STL.")

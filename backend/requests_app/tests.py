@@ -1,5 +1,6 @@
 """Tests for the custom requests API and its quote rules."""
 
+from catalog.models import Product
 from config.test_utils import ApiTestCase, client_for, make_user
 
 from .models import CustomRequest, RequestStatus
@@ -131,3 +132,47 @@ class CustomRequestTests(ApiTestCase):
         self.send(client=self.client)
         self.assertEqual(len(self.staff.get(REQUESTS, {"status": "new"}).data), 2)
         self.assertEqual(len(self.staff.get(REQUESTS, {"status": "quoted"}).data), 0)
+
+
+class RequestKindTests(ApiTestCase):
+    """Requests for a missing product or a sold-out one."""
+
+    def setUp(self):
+        """A sold-out product and a hidden one."""
+        super().setUp()
+        self.dragon = Product.objects.create(name="Flexi dragon", sku="T-1", price="499", stock=0)
+        self.hidden = Product.objects.create(name="Old", sku="T-2", price="5", is_active=False)
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+
+    def send(self, **changes):
+        """Send the form as a visitor."""
+        return self.client.post(REQUESTS, {**FORM, **changes}, format="json")
+
+    def test_default_is_a_custom_design(self):
+        """Old forms without "kind" still work."""
+        response = self.send()
+        self.assertEqual((response.data["kind"], response.data["kind_label"]), ("custom", "Custom design"))
+        self.assertIsNone(response.data["product"])
+
+    def test_restock_request_links_the_product(self):
+        """The admin sees which sold-out product was asked for."""
+        response = self.send(kind="restock", product=self.dragon.pk, title="Flexi dragon", description="")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["product_name"], "Flexi dragon")
+        self.assertEqual([r["title"] for r in self.staff.get(f"{REQUESTS}?kind=restock").data], ["Flexi dragon"])
+        self.assertEqual(self.staff.get(f"{REQUESTS}?kind=custom").data, [])
+
+    def test_restock_needs_a_shown_product(self):
+        """No product, a hidden one or a made-up id are refused."""
+        self.assertIn("product", self.send(kind="restock").data)
+        self.assertEqual(self.send(kind="restock", product=self.hidden.pk).status_code, 400)
+        self.assertEqual(self.send(kind="restock", product=9999).status_code, 400)
+        self.assertEqual(self.send(kind="wish").status_code, 400)
+        # Without a product link, a description is still needed.
+        self.assertIn("description", self.send(kind="product", description="  ").data)
+
+    def test_other_kinds_never_link_a_product(self):
+        """A "product not in the shop" request ignores a product id."""
+        response = self.send(kind="product", product=self.dragon.pk, title="Laptop stand for 18 inch")
+        self.assertEqual(response.status_code, 201)
+        self.assertIsNone(response.data["product"])
