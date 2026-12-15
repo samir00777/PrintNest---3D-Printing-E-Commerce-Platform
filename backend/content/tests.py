@@ -1,3 +1,112 @@
-"""Tests for the content app."""
+"""Tests for the content API: store settings and FAQ."""
 
-# TODO(week-2): add tests when content gets endpoints.
+from config.test_utils import ApiTestCase, client_for, make_user
+
+from .models import Faq, StoreSettings
+
+SETTINGS = "/api/content/settings/"
+FAQS = "/api/content/faqs/"
+
+
+class StoreSettingsTests(ApiTestCase):
+    """GET / PATCH /api/content/settings/."""
+
+    def setUp(self):
+        """A customer and a staff member."""
+        super().setUp()
+        self.customer = client_for(make_user("ana@example.com"))
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+
+    def test_anyone_can_read_defaults(self):
+        """The first read creates the row with default values."""
+        response = self.client.get(SETTINGS)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["store_name"], "PrintNest")
+
+    def test_staff_saves_settings_in_the_database(self):
+        """A staff PATCH is really stored."""
+        body = {"store_name": "  PrintNest Pune ", "support_email": "help@example.com", "about": "Hi"}
+        response = self.staff.patch(SETTINGS, body, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(StoreSettings.load().store_name, "PrintNest Pune")
+        self.assertEqual(self.client.get(SETTINGS).data["support_email"], "help@example.com")
+
+    def test_customer_and_visitor_cannot_change_settings(self):
+        """401 without login, 403 for customers."""
+        self.assertEqual(self.client.patch(SETTINGS, {"about": "x"}, format="json").status_code, 401)
+        self.assertEqual(self.customer.patch(SETTINGS, {"about": "x"}, format="json").status_code, 403)
+
+    def test_bad_values_are_refused(self):
+        """Short name and wrong email are 400 with the field named."""
+        response = self.staff.patch(SETTINGS, {"store_name": "ab", "support_email": "nope"}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("store_name", response.data)
+        self.assertIn("support_email", response.data)
+
+    def test_there_is_only_one_settings_row(self):
+        """Saving a new object still writes row 1."""
+        StoreSettings.load()
+        StoreSettings(store_name="Second").save()
+        self.assertEqual(StoreSettings.objects.count(), 1)
+        self.assertEqual(StoreSettings.load().store_name, "Second")
+
+
+class FaqTests(ApiTestCase):
+    """/api/content/faqs/."""
+
+    def setUp(self):
+        """Two published entries (out of order) and one draft."""
+        super().setUp()
+        Faq.objects.create(question="Second?", answer="B", position=2)
+        Faq.objects.create(question="First?", answer="A", position=1)
+        self.draft = Faq.objects.create(question="Draft?", answer="C", is_published=False)
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+
+    def test_visitors_see_published_entries_in_order(self):
+        """Drafts are hidden; the position decides the order."""
+        response = self.client.get(FAQS)
+        self.assertEqual([f["question"] for f in response.data], ["First?", "Second?"])
+        self.assertEqual(self.client.get(f"{FAQS}{self.draft.pk}/").status_code, 404)
+
+    def test_staff_see_drafts_and_can_manage_entries(self):
+        """Staff get every entry and can add, edit and delete."""
+        self.assertEqual(len(self.staff.get(FAQS).data), 3)
+        created = self.staff.post(FAQS, {"question": "New?", "answer": "Yes", "position": 0}, format="json")
+        self.assertEqual(created.status_code, 201)
+        url = f"{FAQS}{created.data['id']}/"
+        self.assertEqual(self.staff.patch(url, {"is_published": False}, format="json").status_code, 200)
+        self.assertEqual(self.staff.delete(url).status_code, 204)
+
+    def test_customers_cannot_change_entries(self):
+        """Only staff may write."""
+        customer = client_for(make_user("ana@example.com"))
+        self.assertEqual(customer.post(FAQS, {"question": "Q?", "answer": "A"}, format="json").status_code, 403)
+        self.assertEqual(self.client.delete(f"{FAQS}{self.draft.pk}/").status_code, 401)
+
+    def test_question_and_answer_are_required(self):
+        """Empty entries are refused."""
+        response = self.staff.post(FAQS, {}, format="json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("question", response.data)
+        self.assertIn("answer", response.data)
+
+
+class SeedDemoTests(ApiTestCase):
+    """python manage.py seed_demo."""
+
+    def test_seed_adds_demo_data_once(self):
+        """Running it twice doesn't make duplicates or touch edited data."""
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from catalog.models import Product
+
+        call_command("seed_demo", stdout=StringIO())
+        Product.objects.filter(sku="PN-DEMO-001").update(price="1.00")
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("Added 0 products and 0 FAQ entries", out.getvalue())
+        self.assertEqual(Product.objects.count(), 4)
+        self.assertEqual(str(Product.objects.get(sku="PN-DEMO-001").price), "1.00")
+        self.assertEqual(len(self.client.get(FAQS).data), 4)
