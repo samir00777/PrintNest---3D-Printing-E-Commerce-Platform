@@ -1,9 +1,9 @@
 // Home page of the public website: hero, API status badge and a
 // "Start a custom print" button that opens a "Coming soon" dialog.
+import { ApiStatusBadge } from '@shared/components/ApiStatusBadge.js';
 import { Button } from '@shared/components/Button.js';
 import { Dialog } from '@shared/components/Dialog.js';
 import { createEl } from '@shared/utils/dom.js';
-import { ApiStatusBadge } from '../common/ApiStatusBadge.js';
 
 /** Simple SVG cube drawing used instead of a photo (no images from the internet). */
 function heroIllustration() {
@@ -37,9 +37,14 @@ const specChip = (text) =>
  * Draw the home page.
  *
  * @param {HTMLElement} container - The <main> element to draw into.
+ * @param {import('@shared/utils/router.js').RouteContext} ctx - Router context.
  * @returns {void}
  */
-export function render(container) {
+export function render(container, ctx) {
+  // Keeps checking the API; stop that when the user leaves this page.
+  const apiStatus = ApiStatusBadge();
+  ctx.onLeave(apiStatus.stop);
+
   const customPrintButton = Button({
     label: 'Start a custom print',
     icon: 'box-seam',
@@ -70,7 +75,7 @@ export function render(container) {
     },
     [
       createEl('div', {}, [
-        ApiStatusBadge(),
+        apiStatus,
         createEl('h1', {
           id: 'hero-title',
           class: 'mt-6 text-4xl leading-tight sm:text-5xl',

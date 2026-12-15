@@ -2,22 +2,28 @@
 // token, 10-second timeout and friendly ApiError messages.
 
 // VITE_API_BASE_URL comes from the .env file in the project root (see .env.example).
-const BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
+/** The API address every request goes to, e.g. "http://127.0.0.1:8000/api". */
+export const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api').replace(/\/+$/, '');
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** Error thrown for any failed request. `status` is 0 when the server was not reached. */
+/**
+ * Error thrown for any failed request. `status` is 0 when the server was not
+ * reached; then `code` says why: "NETWORK" (no connection) or "TIMEOUT".
+ */
 export class ApiError extends Error {
   /**
    * @param {number} status - HTTP status code, or 0 for network errors and timeouts.
    * @param {string} message - Friendly message that is safe to show to users.
    * @param {*} [data=null] - Parsed response body, if there was one.
+   * @param {('NETWORK'|'TIMEOUT'|null)} [code=null] - Why the server was not reached.
    */
-  constructor(status, message, data = null) {
+  constructor(status, message, data = null, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.data = data;
+    this.code = code;
   }
 }
 
@@ -67,14 +73,16 @@ async function readBody(response) {
  * @param {Object} [options]
  * @param {*} [options.body] - Sent as JSON.
  * @param {number} [options.timeout=10000] - Milliseconds before giving up.
+ * @param {boolean} [options.auth=true] - Send the login token (false for public
+ *   checks like /health, so a stale token can never log the user out).
  * @returns {Promise<*>} The parsed JSON response (null for 204 No Content).
  * @throws {ApiError} On a non-2xx response, a network error or a timeout.
  */
-export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS } = {}) {
+export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS, auth = true } = {}) {
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
-  const token = settings.getToken();
+  const token = auth ? settings.getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const controller = new AbortController();
@@ -82,7 +90,7 @@ export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS
 
   let response;
   try {
-    response = await fetch(`${BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
+    response = await fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -90,10 +98,10 @@ export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS
     });
   } catch (error) {
     if (error.name === 'AbortError') {
-      throw new ApiError(0, 'The server took too long to answer. Please try again.');
+      throw new ApiError(0, 'The server took too long to answer. Please try again.', null, 'TIMEOUT');
     }
     // fetch() only throws like this when the server can't be reached at all.
-    throw new ApiError(0, "Can't reach the server");
+    throw new ApiError(0, "Can't reach the server", null, 'NETWORK');
   } finally {
     clearTimeout(timer);
   }
@@ -107,7 +115,7 @@ export async function request(method, path, { body, timeout = DEFAULT_TIMEOUT_MS
 
   if (!response.ok) {
     const error = new ApiError(response.status, messageFrom(data, response.status), data);
-    if (response.status === 401 && settings.onUnauthorized) settings.onUnauthorized(error);
+    if (response.status === 401 && auth && settings.onUnauthorized) settings.onUnauthorized(error);
     throw error;
   }
   return data;

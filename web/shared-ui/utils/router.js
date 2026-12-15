@@ -8,6 +8,8 @@
  * @property {Object} router - The router, so pages can call router.navigate().
  * @property {() => boolean} isCurrent - false once the user has moved to another page
  *   (check it after an `await` before touching the page).
+ * @property {(cleanup: () => void) => void} onLeave - Register a function that runs
+ *   when the user leaves this page, e.g. to stop a timer the page started.
  */
 
 /**
@@ -50,6 +52,21 @@ export function createRouter({ routes, container, notFound, beforeEach, afterEac
   // Counts navigations, so a slow async page can tell it is no longer current.
   let navigationId = 0;
   let firstRender = true;
+  // Cleanup functions the current page registered with ctx.onLeave().
+  let leaveHandlers = [];
+
+  /** Run (and forget) the cleanup functions of the page we are leaving. */
+  function leaveCurrentPage() {
+    const handlers = leaveHandlers;
+    leaveHandlers = [];
+    for (const handler of handlers) {
+      try {
+        handler();
+      } catch (error) {
+        console.error('Page cleanup failed:', error);
+      }
+    }
+  }
 
   const router = {
     /**
@@ -112,7 +129,13 @@ export function createRouter({ routes, container, notFound, beforeEach, afterEac
     const myId = navigationId;
     const { path, query } = parseHash(window.location.hash);
     const route = routes[path] || null;
-    const ctx = { path, query, router, isCurrent: () => myId === navigationId };
+    const ctx = {
+      path,
+      query,
+      router,
+      isCurrent: () => myId === navigationId,
+      onLeave: (cleanup) => leaveHandlers.push(cleanup),
+    };
 
     if (route) {
       // Global guard first, then the route's own guard.
@@ -128,6 +151,9 @@ export function createRouter({ routes, container, notFound, beforeEach, afterEac
         return; // blocked (false), or redirected above
       }
     }
+
+    // A new page is about to be drawn: let the old one clean up first.
+    leaveCurrentPage();
 
     // The page's <main>: fixed, or chosen per page (shop layout vs admin layout).
     const outlet = typeof container === 'function' ? container({ ...ctx, route }) : container;
