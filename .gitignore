@@ -29,3 +29,7 @@ firebase-adminsdk*.json
 # OS files
 .DS_Store
 Thumbs.db
+
+# Review tool output (persona test runs, screenshots, saved sign-ins, brief checks)
+web-agent-testers/
+.briefproof/
