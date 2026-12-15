@@ -21,9 +21,9 @@ Frontend areas (one app, hash routes):
 
 | Area | Code | Pages |
 |---|---|---|
-| Shop | `src/public-website/` | `#/`, `#/shop`, `#/custom-print`, `#/cart`, `#/track-order`, `#/faq` |
-| Customer account | `src/user-panel/` | `#/login`, `#/register`, `#/orders`, `#/reviews`, `#/account` |
-| Staff admin | `src/web-admin/` | `#/admin/login`, `#/admin/dashboard`, `#/admin/products`, `#/admin/orders`, `#/admin/custom-requests`, `#/admin/reviews`, `#/admin/content`, `#/admin/settings`, `#/admin/ai-assistant` |
+| Shop | `src/public-website/` | `#/`, `#/shop`, `#/product?id=1`, `#/request`, `#/cart`, `#/track-order`, `#/faq` |
+| Customer account | `src/user-panel/` | `#/login`, `#/register`, `#/orders`, `#/wishlist`, `#/reviews`, `#/account` |
+| Staff admin | `src/web-admin/` | `#/admin/login`, `#/admin/dashboard`, `#/admin/products`, `#/admin/categories`, `#/admin/orders`, `#/admin/custom-requests`, `#/admin/reviews`, `#/admin/content`, `#/admin/settings`, `#/admin/ai-assistant` |
 
 ## Tech stack
 
@@ -57,7 +57,7 @@ copy .env.example .env
 .venv\Scripts\python backend\manage.py migrate
 # A staff account for the admin pages (asks for email, username, password):
 .venv\Scripts\python backend\manage.py createsuperuser
-# Optional: demo products and FAQ entries (safe to run again):
+# Optional: a demo store with 8 categories, 28 products (some sold out) and FAQ (safe to run again):
 .venv\Scripts\python backend\manage.py seed_demo
 
 cd web\frontend
@@ -114,19 +114,26 @@ them in the browser to read the data. "Staff" means a user with `is_staff`.
 | `POST auth/register/`, `auth/login/` | anyone | Create an account / log in with email + password. Answer: `access` + `refresh` tokens and the user. |
 | `POST auth/refresh/`, `auth/logout/` | anyone with a token | New access token (the old refresh token is blocked) / log out. |
 | `GET, PATCH auth/me/` | logged in | Your profile (only the name can change). |
-| `GET catalog/products/` | anyone | Products in the shop; `?search=` and `?material=`. Staff also see hidden ones. |
+| `GET catalog/categories/` | anyone | Shop categories with how many products each has (staff can add, edit, delete). |
+| `GET catalog/products/` | anyone | Products in the shop; `?search=`, `?category=<slug>`, `?material=`, `?in_stock=1` (or `0` = sold out), `?featured=1`, `?sort=name\|price\|-price\|newest`. Staff also see hidden ones. |
 | `POST, PATCH, DELETE catalog/products/<id>/` | staff | Add, edit, delete products. |
+| `POST, DELETE catalog/products/<id>/image/` | staff | Upload (JPG/PNG/WebP, max 2 MB, checked by Django) or remove the product photo. |
+| `GET, POST catalog/wishlist/`, `DELETE catalog/wishlist/<product id>/` | logged in | Your saved products. Product lists also say `in_wishlist` for you. |
 | `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`): lines, total, stock problems. |
 | `GET, POST orders/` | logged in | Your orders / place an order. Django works out the total and takes the stock. Staff see all (`?status=`). |
 | `PATCH orders/<id>/` | staff | Next status; only allowed steps (e.g. pending → confirmed). |
 | `POST orders/<id>/cancel/` | owner (while pending) or staff | Cancel; items go back into stock. |
 | `POST orders/track/` | anyone | Order number + email → status. |
-| `GET, POST requests/` | send: anyone, list: logged in | Custom print requests (yours; staff see all). |
+| `GET, POST requests/` | send: anyone, list: logged in | Requests: `kind` = `product` (not in the shop), `restock` (a sold-out product, with `product` id) or `custom` (own design). Yours; staff see all (`?status=`, `?kind=`). |
 | `PATCH requests/<id>/` | staff | Quote (needs a price), reject, complete, reply. |
 | `POST requests/<id>/accept/`, `decline/` | the customer who asked | Answer a quote. |
 | `GET content/faqs/`, `GET content/settings/` | anyone | FAQ entries and store settings (staff can change them). |
-| `GET dashboard/` | staff | Numbers for the admin dashboard. |
-| `GET choices/` | anyone | Drop-down lists (materials, statuses) from the Django models. |
+| `GET dashboard/` | staff | Numbers for the admin dashboard and the most-wished products. |
+| `GET choices/` | anyone | Drop-down lists (materials, statuses, request types, shop sort orders) from Django. |
+
+Product photos are saved in `backend/media/` (not in git). In development
+Django serves them at http://127.0.0.1:8000/media/. Products without a photo
+show their category icon.
 
 Login tokens: the access token lasts 30 minutes and the frontend renews it
 with the refresh token (7 days) by itself. Logging out blocks the refresh
