@@ -1,0 +1,107 @@
+"""Serializers for the orders API."""
+
+import re
+
+from rest_framework import serializers
+
+from .models import Order, OrderItem, OrderStatus
+from .services import place_order
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    """One order line as JSON."""
+
+    line_total = serializers.DecimalField(max_digits=10, decimal_places=2, read_only=True)
+
+    class Meta:
+        model = OrderItem
+        fields = ["product", "product_name", "sku", "unit_price", "quantity", "line_total"]
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    """A full order, for its customer and for staff."""
+
+    items = OrderItemSerializer(many=True, read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    customer = serializers.EmailField(source="user.email", read_only=True, default=None)
+    next_statuses = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = [
+            "id", "number", "status", "status_label", "next_statuses", "customer",
+            "full_name", "email", "phone", "address", "city", "postcode", "note",
+            "total", "items", "created_at", "updated_at",
+        ]
+
+    def get_next_statuses(self, order):
+        """The statuses staff may pick next, in the normal order of work."""
+        allowed = [s for s in OrderStatus if order.can_change_to(s)]
+        return [{"value": s.value, "label": s.label} for s in allowed]
+
+
+class CartItemSerializer(serializers.Serializer):
+    """One cart line sent by the browser: only a product id and a quantity."""
+
+    product = serializers.IntegerField(min_value=1)
+    quantity = serializers.IntegerField(min_value=1, max_value=100)
+
+
+class PlaceOrderSerializer(serializers.Serializer):
+    """Checkout form. Prices and the total are NOT taken from the browser."""
+
+    items = CartItemSerializer(many=True, allow_empty=False, max_length=50)
+    full_name = serializers.CharField(max_length=120)
+    email = serializers.EmailField()
+    phone = serializers.CharField(max_length=20)
+    address = serializers.CharField(max_length=500)
+    city = serializers.CharField(max_length=80)
+    postcode = serializers.CharField(max_length=10)
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+    def validate_phone(self, value):
+        """7 to 15 digits; spaces, dashes, brackets and a leading + are fine."""
+        digits = re.sub(r"[\s\-()]", "", value)
+        if not re.fullmatch(r"\+?\d{7,15}", digits):
+            raise serializers.ValidationError("Enter a valid phone number.")
+        return value.strip()
+
+    def validate_postcode(self, value):
+        """Letters, digits and spaces only (e.g. Indian PIN "411001")."""
+        code = value.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9 ]{3,10}", code):
+            raise serializers.ValidationError("Enter a valid postcode.")
+        return code
+
+    def create(self, validated_data):
+        """Hand over to the order rules in services.py."""
+        items = validated_data.pop("items")
+        return place_order(self.context["request"].user, items, validated_data)
+
+
+class StatusChangeSerializer(serializers.Serializer):
+    """Staff: the new status for an order."""
+
+    status = serializers.ChoiceField(choices=OrderStatus.choices)
+
+
+class TrackOrderSerializer(serializers.Serializer):
+    """Public order tracking: the order number plus the email it was placed with."""
+
+    number = serializers.CharField(max_length=12)
+    email = serializers.EmailField()
+
+
+class TrackedOrderSerializer(serializers.ModelSerializer):
+    """What a visitor may see about a tracked order (no address or phone)."""
+
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    items = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Order
+        fields = ["number", "status", "status_label", "total", "items", "created_at", "updated_at"]
+
+    def get_items(self, order):
+        """Just names and quantities."""
+        return [{"product_name": i.product_name, "quantity": i.quantity} for i in order.items.all()]

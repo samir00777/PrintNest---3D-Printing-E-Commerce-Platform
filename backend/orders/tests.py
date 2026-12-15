@@ -1,3 +1,202 @@
-"""Tests for the orders app."""
+"""Tests for the orders API and its business rules."""
 
-# TODO(week-2): add tests when orders gets endpoints.
+from decimal import Decimal
+
+from catalog.models import Product
+from config.test_utils import ApiTestCase, client_for, make_user
+
+from .models import Order, OrderStatus
+
+ORDERS = "/api/orders/"
+TRACK = "/api/orders/track/"
+
+DELIVERY = {
+    "full_name": "Ana Rao",
+    "email": "ana@example.com",
+    "phone": "+91 98765 43210",
+    "address": "12 MG Road",
+    "city": "Pune",
+    "postcode": "411001",
+}
+
+
+class OrderTestCase(ApiTestCase):
+    """Two products, a customer, another customer and staff."""
+
+    def setUp(self):
+        """Create the shared test data."""
+        super().setUp()
+        self.vase = Product.objects.create(name="Spiral vase", sku="PN-001", price="899.00", stock=5)
+        self.clip = Product.objects.create(name="Cable clip", sku="PN-002", price="149.50", stock=10)
+        self.ana = make_user("ana@example.com")
+        self.customer = client_for(self.ana)
+        self.other = client_for(make_user("ravi@example.com"))
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+
+    def place(self, items, client=None, **changes):
+        """Send a checkout request."""
+        body = {**DELIVERY, **changes, "items": items}
+        return (client or self.customer).post(ORDERS, body, format="json")
+
+    def url(self, order_id, extra=""):
+        """URL of one order (optionally an action like "cancel/")."""
+        return f"{ORDERS}{order_id}/{extra}"
+
+
+class PlaceOrderTests(OrderTestCase):
+    """POST /api/orders/."""
+
+    def test_server_works_out_total_and_takes_stock(self):
+        """The total comes from database prices; stock goes down."""
+        response = self.place([{"product": self.vase.pk, "quantity": 2}, {"product": self.clip.pk, "quantity": 3}])
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Decimal(response.data["total"]), Decimal("2246.50"))
+        self.assertTrue(response.data["number"].startswith("PN-"))
+        self.assertEqual(response.data["status"], "pending")
+        self.assertEqual(len(response.data["items"]), 2)
+        self.vase.refresh_from_db()
+        self.clip.refresh_from_db()
+        self.assertEqual((self.vase.stock, self.clip.stock), (3, 7))
+
+    def test_prices_sent_by_the_browser_are_ignored(self):
+        """A fake price or total in the body changes nothing."""
+        body = [{"product": self.vase.pk, "quantity": 1, "unit_price": "1.00"}]
+        response = self.place(body, total="1.00")
+        self.assertEqual(Decimal(response.data["total"]), Decimal("899.00"))
+
+    def test_same_product_twice_is_one_line(self):
+        """Duplicate cart lines are added together."""
+        response = self.place([{"product": self.clip.pk, "quantity": 1}, {"product": self.clip.pk, "quantity": 2}])
+        self.assertEqual(response.data["items"][0]["quantity"], 3)
+
+    def test_not_enough_stock_saves_nothing(self):
+        """Too many of one item: 400, no order, no stock change."""
+        response = self.place([{"product": self.clip.pk, "quantity": 1}, {"product": self.vase.pk, "quantity": 6}])
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Only 5 left of Spiral vase.", response.data["items"])
+        self.assertEqual(Order.objects.count(), 0)
+        self.clip.refresh_from_db()
+        self.assertEqual(self.clip.stock, 10)
+
+    def test_hidden_or_unknown_products_are_refused(self):
+        """A switched-off product or a made-up id can't be ordered."""
+        self.vase.is_active = False
+        self.vase.save()
+        for product_id in (self.vase.pk, 9999):
+            with self.subTest(product=product_id):
+                response = self.place([{"product": product_id, "quantity": 1}])
+                self.assertEqual(response.status_code, 400)
+
+    def test_bad_checkout_forms_are_refused(self):
+        """Empty cart, zero quantity, bad phone, bad postcode, missing name."""
+        good_item = [{"product": self.clip.pk, "quantity": 1}]
+        cases = [
+            ([], {}, "items"),
+            ([{"product": self.clip.pk, "quantity": 0}], {}, "items"),
+            (good_item, {"phone": "12ab"}, "phone"),
+            (good_item, {"postcode": "!!"}, "postcode"),
+            (good_item, {"full_name": ""}, "full_name"),
+        ]
+        for items, changes, field in cases:
+            with self.subTest(field=field, changes=changes):
+                response = self.place(items, **changes)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(field, response.data)
+
+    def test_placing_an_order_needs_login(self):
+        """Visitors must log in first."""
+        response = self.client.post(ORDERS, {**DELIVERY, "items": [{"product": 1, "quantity": 1}]}, format="json")
+        self.assertEqual(response.status_code, 401)
+
+
+class OrderAccessTests(OrderTestCase):
+    """Who can see and change which orders."""
+
+    def setUp(self):
+        """Ana has one order."""
+        super().setUp()
+        self.order_id = self.place([{"product": self.vase.pk, "quantity": 1}]).data["id"]
+
+    def test_customers_only_see_their_own_orders(self):
+        """Ana sees hers; Ravi sees none and gets 404 for hers."""
+        self.assertEqual(len(self.customer.get(ORDERS).data), 1)
+        self.assertEqual(self.other.get(ORDERS).data, [])
+        self.assertEqual(self.other.get(self.url(self.order_id)).status_code, 404)
+
+    def test_staff_see_all_orders_and_can_filter(self):
+        """Staff list every order; ?status= filters."""
+        self.place([{"product": self.clip.pk, "quantity": 1}], client=self.other)
+        self.assertEqual(len(self.staff.get(ORDERS).data), 2)
+        self.assertEqual(len(self.staff.get(ORDERS, {"status": "shipped"}).data), 0)
+
+    def test_customer_cannot_change_status(self):
+        """PATCH is staff-only."""
+        response = self.customer.patch(self.url(self.order_id), {"status": "delivered"}, format="json")
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_move_order_through_allowed_steps_only(self):
+        """pending -> confirmed works; confirmed -> delivered is refused."""
+        ok = self.staff.patch(self.url(self.order_id), {"status": "confirmed"}, format="json")
+        self.assertEqual(ok.status_code, 200)
+        self.assertEqual([s["value"] for s in ok.data["next_statuses"]], ["printing", "cancelled"])
+        jump = self.staff.patch(self.url(self.order_id), {"status": "delivered"}, format="json")
+        self.assertEqual(jump.status_code, 400)
+        self.assertIn("status", jump.data)
+
+    def test_customer_cancels_pending_order_and_stock_comes_back(self):
+        """Cancelling puts the items back in stock."""
+        response = self.customer.post(self.url(self.order_id, "cancel/"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], OrderStatus.CANCELLED)
+        self.vase.refresh_from_db()
+        self.assertEqual(self.vase.stock, 5)
+
+    def test_customer_cannot_cancel_after_confirmation(self):
+        """Once confirmed, only staff can cancel."""
+        self.staff.patch(self.url(self.order_id), {"status": "confirmed"}, format="json")
+        self.assertEqual(self.customer.post(self.url(self.order_id, "cancel/")).status_code, 400)
+        self.assertEqual(self.staff.post(self.url(self.order_id, "cancel/")).status_code, 200)
+
+    def test_cancelled_order_cannot_be_cancelled_twice(self):
+        """Stock must not come back twice."""
+        self.customer.post(self.url(self.order_id, "cancel/"))
+        self.assertEqual(self.customer.post(self.url(self.order_id, "cancel/")).status_code, 400)
+        self.vase.refresh_from_db()
+        self.assertEqual(self.vase.stock, 5)
+
+    def test_deleting_a_product_keeps_old_orders(self):
+        """The order keeps the product's name and price."""
+        self.vase.delete()
+        item = self.customer.get(self.url(self.order_id)).data["items"][0]
+        self.assertIsNone(item["product"])
+        self.assertEqual(item["product_name"], "Spiral vase")
+
+
+class TrackOrderTests(OrderTestCase):
+    """POST /api/orders/track/."""
+
+    def setUp(self):
+        """One order to track."""
+        super().setUp()
+        self.number = self.place([{"product": self.clip.pk, "quantity": 2}]).data["number"]
+
+    def test_number_and_email_show_the_status(self):
+        """Any letter case works; the answer has no address or phone."""
+        response = self.client.post(TRACK, {"number": self.number.lower(), "email": "ANA@example.com"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status_label"], "Pending")
+        self.assertEqual(response.data["items"], [{"product_name": "Cable clip", "quantity": 2}])
+        self.assertNotIn("address", response.data)
+        self.assertNotIn("phone", response.data)
+
+    def test_wrong_email_or_number_is_404(self):
+        """A right number with someone else's email shows nothing."""
+        for body in ({"number": self.number, "email": "ravi@example.com"}, {"number": "PN-XXXXXXXX", "email": "ana@example.com"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.client.post(TRACK, body, format="json").status_code, 404)
+
+    def test_tracking_works_with_an_old_token(self):
+        """A stale login token in the browser must not break tracking."""
+        self.client.credentials(HTTP_AUTHORIZATION="Bearer expired.token.here")
+        body = {"number": self.number, "email": "ana@example.com"}
+        self.assertEqual(self.client.post(TRACK, body, format="json").status_code, 200)
