@@ -88,6 +88,7 @@ class CustomRequestTests(ApiTestCase):
         )
         self.assertEqual(quoted.status_code, 200)
         self.assertEqual(quoted.data["status_label"], "Quoted")
+        self.assertEqual([s["value"] for s in quoted.data["next_statuses"]], ["quoted", "rejected"])
         self.assertEqual(self.customer.get(self.url(request_id)).data["reply"], "Ready in 3 days.")
 
         self.assertEqual(self.customer.post(self.url(request_id, "accept/")).data["status"], "accepted")

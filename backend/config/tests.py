@@ -1,6 +1,8 @@
-"""Tests for project-wide settings and endpoints (CORS, health check)."""
+"""Tests for project-wide settings and endpoints (CORS, health, dashboard)."""
 
 from django.test import Client, TestCase, override_settings
+
+from config.test_utils import ApiTestCase, client_for, make_user
 
 ALLOWED = "http://localhost:5173"
 
@@ -70,3 +72,33 @@ class HealthEndpointTests(TestCase):
         client = Client(enforce_csrf_checks=True)
         response = client.post("/api/health")
         self.assertEqual(response.status_code, 405)
+
+
+class DashboardSummaryTests(ApiTestCase):
+    """GET /api/dashboard/ (staff numbers)."""
+
+    def test_only_staff_can_see_the_numbers(self):
+        """401 for visitors, 403 for customers."""
+        self.assertEqual(self.client.get("/api/dashboard/").status_code, 401)
+        self.assertEqual(client_for(make_user("ana@example.com")).get("/api/dashboard/").status_code, 403)
+
+    def test_counts_and_sales(self):
+        """Products, orders to handle, request counts; cancelled orders don't count as sales."""
+        from catalog.models import Product
+        from orders.models import Order
+        from requests_app.models import CustomRequest
+
+        Product.objects.create(name="A", sku="A1", price="10", stock=0)
+        Product.objects.create(name="B", sku="B1", price="10", stock=3, is_active=False)
+        address = {"full_name": "A", "email": "a@example.com", "phone": "1234567", "address": "x", "city": "y", "postcode": "123"}
+        Order.objects.create(total="100.00", **address)
+        Order.objects.create(total="50.50", status="shipped", **address)
+        Order.objects.create(total="999.00", status="cancelled", **address)
+        CustomRequest.objects.create(name="A", email="a@example.com", title="T", description="D")
+
+        data = client_for(make_user("boss@example.com", staff=True)).get("/api/dashboard/").data
+        self.assertEqual(data["products"], {"shown": 1, "hidden": 1, "out_of_stock": 1})
+        self.assertEqual(data["orders"]["to_handle"], 1)
+        self.assertEqual(data["orders"]["by_status"]["shipped"], 1)
+        self.assertEqual(data["orders"]["sales_total"], "150.50")
+        self.assertEqual(data["custom_requests"]["new"], 1)

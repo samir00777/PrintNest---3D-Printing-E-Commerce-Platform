@@ -47,6 +47,25 @@ class CartItemSerializer(serializers.Serializer):
     quantity = serializers.IntegerField(min_value=1, max_value=100)
 
 
+class CartPreviewSerializer(serializers.Serializer):
+    """The cart to price: only product ids and quantities."""
+
+    items = CartItemSerializer(many=True, max_length=50)
+
+
+class CartLineSerializer(serializers.Serializer):
+    """One priced cart line, for showing the cart."""
+
+    product = serializers.IntegerField(source="product_id")
+    product_name = serializers.CharField(source="product.name", default=None)
+    sku = serializers.CharField(source="product.sku", default=None)
+    unit_price = serializers.DecimalField(source="product.price", max_digits=10, decimal_places=2, default=None)
+    stock = serializers.IntegerField(source="product.stock", default=0)
+    quantity = serializers.IntegerField()
+    line_total = serializers.DecimalField(max_digits=10, decimal_places=2)
+    problem = serializers.CharField()
+
+
 class PlaceOrderSerializer(serializers.Serializer):
     """Checkout form. Prices and the total are NOT taken from the browser."""
 

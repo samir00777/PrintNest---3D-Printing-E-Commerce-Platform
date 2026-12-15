@@ -11,13 +11,15 @@ from config.permissions import is_staff
 
 from .models import Order, OrderStatus
 from .serializers import (
+    CartLineSerializer,
+    CartPreviewSerializer,
     OrderSerializer,
     PlaceOrderSerializer,
     StatusChangeSerializer,
     TrackedOrderSerializer,
     TrackOrderSerializer,
 )
-from .services import change_status
+from .services import cart_total, change_status, price_cart
 
 
 class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):
@@ -100,3 +102,28 @@ class TrackOrderView(APIView):
                 {"detail": "No order matches that number and email."}, status=status.HTTP_404_NOT_FOUND
             )
         return Response(TrackedOrderSerializer(order).data)
+
+
+class CartPreviewView(APIView):
+    """POST /api/orders/preview/ - price a cart without ordering.
+
+    The browser only keeps product ids and quantities; Django sends back
+    the names, current prices, line totals, the total and any stock
+    problems, so the cart page never works out money itself.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        """Answer {"lines": [...], "total": "...", "can_order": bool}."""
+        cart = CartPreviewSerializer(data=request.data)
+        cart.is_valid(raise_exception=True)
+        lines = price_cart(cart.validated_data["items"])
+        return Response(
+            {
+                "lines": CartLineSerializer(lines, many=True).data,
+                "total": f"{cart_total(lines):.2f}",
+                "can_order": bool(lines) and not any(line.problem for line in lines),
+            }
+        )

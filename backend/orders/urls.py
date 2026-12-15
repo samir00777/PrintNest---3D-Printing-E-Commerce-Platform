@@ -11,7 +11,8 @@ router = SimpleRouter()
 router.register("", views.OrderViewSet, basename="order")
 
 urlpatterns = [
-    # Before the router, so "track" is not read as an order id.
+    # Before the router, so "track" and "preview" are not read as an order id.
     path("track/", views.TrackOrderView.as_view(), name="track"),
+    path("preview/", views.CartPreviewView.as_view(), name="preview"),
     *router.urls,
 ]

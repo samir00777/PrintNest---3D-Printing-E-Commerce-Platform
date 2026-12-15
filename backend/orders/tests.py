@@ -9,6 +9,7 @@ from .models import Order, OrderStatus
 
 ORDERS = "/api/orders/"
 TRACK = "/api/orders/track/"
+PREVIEW = "/api/orders/preview/"
 
 DELIVERY = {
     "full_name": "Ana Rao",
@@ -200,3 +201,38 @@ class TrackOrderTests(OrderTestCase):
         self.client.credentials(HTTP_AUTHORIZATION="Bearer expired.token.here")
         body = {"number": self.number, "email": "ana@example.com"}
         self.assertEqual(self.client.post(TRACK, body, format="json").status_code, 200)
+
+
+class CartPreviewTests(OrderTestCase):
+    """POST /api/orders/preview/ (Django prices the cart)."""
+
+    def test_preview_prices_the_cart_without_ordering(self):
+        """Lines and total come from the database; nothing is saved."""
+        items = [{"product": self.vase.pk, "quantity": 2}, {"product": self.clip.pk, "quantity": 1}]
+        response = self.client.post(PREVIEW, {"items": items}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total"], "1947.50")
+        self.assertTrue(response.data["can_order"])
+        self.assertEqual(response.data["lines"][0]["product_name"], "Spiral vase")
+        self.assertEqual(response.data["lines"][0]["line_total"], "1798.00")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_preview_shows_problems_per_line(self):
+        """Too many and unknown products are flagged; the cart can't be ordered."""
+        items = [{"product": self.vase.pk, "quantity": 9}, {"product": 9999, "quantity": 1}]
+        data = self.client.post(PREVIEW, {"items": items}, format="json").data
+        self.assertFalse(data["can_order"])
+        self.assertEqual(data["lines"][0]["problem"], "Only 5 left of Spiral vase.")
+        self.assertIsNone(data["lines"][1]["product_name"])
+        self.assertEqual(data["lines"][1]["problem"], "This product is not available any more.")
+        self.assertEqual(data["total"], "8091.00")  # 9 x 899; unknown items add 0
+
+    def test_empty_cart_cannot_be_ordered(self):
+        """An empty cart is fine to show but not to order."""
+        data = self.client.post(PREVIEW, {"items": []}, format="json").data
+        self.assertEqual((data["lines"], data["total"], data["can_order"]), ([], "0.00", False))
+
+    def test_bad_quantities_are_refused(self):
+        """Quantity 0 is a 400."""
+        response = self.client.post(PREVIEW, {"items": [{"product": self.vase.pk, "quantity": 0}]}, format="json")
+        self.assertEqual(response.status_code, 400)

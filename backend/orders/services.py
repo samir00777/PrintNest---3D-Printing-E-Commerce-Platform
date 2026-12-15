@@ -4,6 +4,8 @@ Kept out of the views so the rules are in one place and easy to test.
 """
 
 from collections import Counter
+from dataclasses import dataclass
+from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F
@@ -12,6 +14,59 @@ from rest_framework.exceptions import ValidationError
 from catalog.models import Product
 
 from .models import Order, OrderItem, OrderStatus
+
+
+@dataclass
+class CartLine:
+    """One cart line priced from the database (product is None if unavailable)."""
+
+    product_id: int
+    product: Product | None
+    quantity: int
+    problem: str = ""
+
+    @property
+    def line_total(self):
+        """Price times quantity (0 for an unavailable product)."""
+        return self.product.price * self.quantity if self.product else Decimal("0")
+
+
+def price_cart(items, lock=False):
+    """Price cart items with database prices and check the stock.
+
+    Args:
+        items: List of {"product": <id>, "quantity": <int>}. The same
+            product twice counts as one line.
+        lock: Lock the product rows (during checkout) so two checkouts
+            can't sell the last item twice.
+
+    Returns:
+        A list of CartLine. A line's `problem` says what is wrong with it.
+    """
+    wanted = Counter()
+    for item in items:
+        wanted[item["product"]] += item["quantity"]
+
+    products = Product.objects.filter(pk__in=wanted, is_active=True)
+    if lock:
+        products = products.select_for_update()
+    products = products.in_bulk()
+
+    lines = []
+    for product_id, quantity in wanted.items():
+        product = products.get(product_id)
+        line = CartLine(product_id, product, quantity)
+        if product is None:
+            line.problem = "This product is not available any more."
+        elif product.stock < quantity:
+            line.problem = f"Only {product.stock} left of {product.name}."
+        lines.append(line)
+    return lines
+
+
+def cart_total(lines):
+    """Sum of all line totals."""
+    return sum((line.line_total for line in lines), Decimal("0"))
 
 
 @transaction.atomic
@@ -30,41 +85,22 @@ def place_order(user, items, delivery):
         ValidationError: if a product is unknown, hidden or doesn't have
             enough stock. Nothing is saved in that case.
     """
-    # The same product twice in the cart counts as one line.
-    wanted = Counter()
-    for item in items:
-        wanted[item["product"]] += item["quantity"]
-
-    # Lock the product rows so two checkouts can't sell the last item twice.
-    products = Product.objects.select_for_update().filter(pk__in=wanted, is_active=True).in_bulk()
-
-    problems = []
-    for product_id, quantity in wanted.items():
-        product = products.get(product_id)
-        if product is None:
-            problems.append(f"Product {product_id} is not available any more.")
-        elif product.stock < quantity:
-            problems.append(f"Only {product.stock} left of {product.name}.")
+    lines = price_cart(items, lock=True)
+    problems = [line.problem for line in lines if line.problem]
     if problems:
         raise ValidationError({"items": problems})
 
-    order = Order.objects.create(user=user, **delivery)
-    total = 0
-    for product_id, quantity in wanted.items():
-        product = products[product_id]
+    order = Order.objects.create(user=user, total=cart_total(lines), **delivery)
+    for line in lines:
         OrderItem.objects.create(
             order=order,
-            product=product,
-            product_name=product.name,
-            sku=product.sku,
-            unit_price=product.price,
-            quantity=quantity,
+            product=line.product,
+            product_name=line.product.name,
+            sku=line.product.sku,
+            unit_price=line.product.price,
+            quantity=line.quantity,
         )
-        total += product.price * quantity
-        Product.objects.filter(pk=product.pk).update(stock=F("stock") - quantity)
-
-    order.total = total
-    order.save(update_fields=["total"])
+        Product.objects.filter(pk=line.product_id).update(stock=F("stock") - line.quantity)
     return order
 
 
