@@ -74,8 +74,8 @@ const promises = () =>
     [
       ['printer', 'Printed in-house', 'PLA, PETG, TPU and resin'],
       ['truck', 'Ships in 2-3 days', 'Ready-made prints'],
-      ['patch-check', 'Quality checked', 'Every print, before packing'],
-      ['lightbulb', 'Request anything', 'We quote within 1 day'],
+      ['bell', 'Sold out?', 'Ask us to print more'],
+      ['lightbulb', 'Request anything', 'We reply with a price'],
     ].map(([icon, title, text]) =>
       createEl('li', { class: 'flex items-center gap-3 rounded-card bg-white p-4 shadow-soft' }, [
         createEl('span', { class: 'flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-700' }, [
@@ -164,7 +164,7 @@ export function render(container, ctx) {
     categoriesSlot,
   ]);
   const featuredSection = createEl('section', { 'aria-labelledby': 'featured-title', class: 'mt-16', hidden: true }, [
-    sectionHeading('featured-title', 'Bestsellers', 'Our most-loved prints this month.', { href: '#/shop', text: 'See all' }),
+    sectionHeading('featured-title', 'Bestsellers', 'Picked by the PrintNest team.', { href: '#/shop', text: 'See all' }),
     featuredSlot,
   ]);
 

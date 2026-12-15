@@ -3,6 +3,7 @@
 import { Button } from '@shared/components/Button.js';
 import { Footer } from '@shared/components/Footer.js';
 import { Header } from '@shared/components/Header.js';
+import { api } from '@shared/utils/api.js';
 import { createEl } from '@shared/utils/dom.js';
 import { ACCOUNT_URL, FOOTER_LINKS, LOGIN_URL, NAV_LINKS, WISHLIST_URL } from './nav-config.js';
 
@@ -54,14 +55,30 @@ export function createLayout(root, { onLogout }) {
     createEl('span', { class: 'hidden sm:inline', text: 'My account' }),
     createEl('span', { class: 'sr-only sm:hidden', text: 'My account' }),
   ]);
+  // From 640px Logout sits in the header. On phones the header is too narrow
+  // (320px screens), so Logout moves into the menu instead.
   const logoutButton = Button({ label: 'Logout', icon: 'box-arrow-right', variant: 'ghost', size: 'sm', onClick: onLogout });
-  // On phones only the icon shows; the accessible name stays "Logout".
-  logoutButton.querySelector('span:not([aria-hidden])')?.classList.add('sr-only', 'sm:not-sr-only');
-  logoutButton.setAttribute('aria-label', 'Logout');
-  logoutButton.classList.replace('px-3', 'px-2');
-  logoutButton.classList.add('sm:px-3');
+  logoutButton.classList.replace('inline-flex', 'hidden');
+  logoutButton.classList.add('sm:inline-flex');
+  // Close the menu first, or it would stay open over the login page.
+  const menuLogout = Button({
+    label: 'Logout',
+    icon: 'box-arrow-right',
+    variant: 'ghost',
+    className: 'w-full',
+    onClick: () => {
+      header.closeMenu();
+      onLogout();
+    },
+  });
+  menuLogout.classList.replace('justify-center', 'justify-start');
+  const menuLogoutItem = createEl('div', { class: 'border-t border-line pt-1 sm:hidden' }, menuLogout);
 
-  const header = Header({ links: NAV_LINKS, actions: [wishlistLink, cartLink, loginLink, accountLink, logoutButton] });
+  const header = Header({
+    links: NAV_LINKS,
+    actions: [wishlistLink, cartLink, loginLink, accountLink, logoutButton],
+    menuActions: [menuLogoutItem],
+  });
   // tabindex -1: <main> can receive focus from code (skip link, route change)
   // without becoming a Tab stop.
   const main = createEl('main', { id: 'main', tabindex: '-1', class: 'container flex-1 py-8 outline-none' });
@@ -82,12 +99,15 @@ export function createLayout(root, { onLogout }) {
     },
   });
 
-  root.replaceChildren(
-    skipLink,
-    header,
-    main,
-    Footer({ links: FOOTER_LINKS }),
-  );
+  const footer = Footer({ links: FOOTER_LINKS });
+  root.replaceChildren(skipLink, header, main, footer);
+
+  // Store description and contact email come from Django (staff edit them in
+  // Store settings). If the request fails, the footer keeps its default text.
+  api
+    .get('/content/settings/', { auth: false })
+    .then((settings) => footer.setStoreInfo({ about: settings.about, email: settings.support_email }))
+    .catch(() => {});
 
   /**
    * Show Login, or My account + Logout, depending on the login state.
@@ -99,6 +119,7 @@ export function createLayout(root, { onLogout }) {
     loginLink.hidden = loggedIn;
     accountLink.hidden = !loggedIn;
     logoutButton.hidden = !loggedIn;
+    menuLogoutItem.hidden = !loggedIn;
   };
   setLoggedIn(false);
 

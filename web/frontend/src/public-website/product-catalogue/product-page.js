@@ -15,7 +15,7 @@ const MAX_PER_ORDER = 100;
 
 /** "Shop / Toys & fidgets / Flexi dragon" links. */
 function breadcrumb(product) {
-  const link = (href, text) => createEl('a', { href, class: 'hover:text-brand-700 hover:underline', text });
+  const link = (href, text) => createEl('a', { href, class: 'inline-flex min-h-11 items-center hover:text-brand-700 hover:underline', text });
   const sep = () => createEl('i', { class: 'bi bi-chevron-right text-xs', 'aria-hidden': 'true' });
   return createEl('nav', { 'aria-label': 'Breadcrumb', class: 'mb-6 flex flex-wrap items-center gap-2 text-sm text-ink-600' }, [
     link('#/shop', 'Shop'),
@@ -47,15 +47,14 @@ function quantityPicker(max) {
   return picker;
 }
 
-/** Ticks under the buy button (shop promises, not product data). */
+/** Notes under the buy button (shop facts, not product data). */
 const promises = () =>
   createEl(
     'ul',
     { class: 'mt-6 grid gap-2 border-t border-line pt-6 text-sm text-ink-600' },
     [
       ['truck', 'Ships in 2-3 working days'],
-      ['patch-check', 'Every print is checked before packing'],
-      ['arrow-repeat', 'Wrong size or broken? We print it again'],
+      ['lightbulb', 'Need another size or colour? Send a request'],
     ].map(([icon, text]) => createEl('li', { class: 'flex items-center gap-2' }, [createEl('i', { class: `bi bi-${icon} text-accent-700`, 'aria-hidden': 'true' }), text])),
   );
 

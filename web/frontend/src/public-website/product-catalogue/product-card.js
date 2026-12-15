@@ -121,8 +121,9 @@ export function ProductCard(product, { announce = () => {}, onWishlistChange } =
     },
     [
       createEl('div', { class: 'relative aspect-[4/3] bg-surface' }, [
-        // The picture links to the product page; the name below is the main link.
-        createEl('a', { href: productUrl(product), tabindex: '-1', 'aria-hidden': 'true', class: `block h-full ${soldOut ? 'opacity-60 grayscale' : ''}` }, [
+        // The picture links to the product page too. It is skipped by Tab (the name
+        // below is the keyboard link) but still has a name for screen readers.
+        createEl('a', { href: productUrl(product), tabindex: '-1', 'aria-label': product.name, class: `block h-full ${soldOut ? 'opacity-60 grayscale' : ''}` }, [
           ProductMedia(product),
         ]),
         badge && createEl('div', { class: 'absolute left-3 top-3' }, badge),
@@ -134,9 +135,9 @@ export function ProductCard(product, { announce = () => {}, onWishlistChange } =
           text: `${product.category_name || 'PrintNest'} · ${product.material_label}`,
         }),
         createEl('h3', { class: 'mt-1 text-lg leading-snug' }, [
-          createEl('a', { href: productUrl(product), class: 'hover:text-brand-700 hover:underline', text: product.name }),
+          createEl('a', { href: productUrl(product), class: 'inline-block py-2.5 hover:text-brand-700 hover:underline', text: product.name }),
         ]),
-        createEl('div', { class: 'mt-auto flex items-center justify-between gap-2 pt-4' }, [
+        createEl('div', { class: 'mt-auto flex flex-wrap items-center justify-between gap-2 pt-2' }, [
           createEl('p', { class: 'text-xl font-semibold tabular-nums text-ink-900', text: formatPrice(product.price) }),
           action,
         ]),

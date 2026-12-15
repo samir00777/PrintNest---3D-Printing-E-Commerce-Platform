@@ -47,8 +47,12 @@ export function cartCount() {
  */
 export function setQuantity(productId, quantity) {
   const amount = Math.min(MAX_QUANTITY, Math.max(0, Math.floor(quantity)));
-  const items = read().filter((item) => item.product !== productId);
-  if (amount > 0) items.push({ product: productId, quantity: amount });
+  const items = read();
+  const index = items.findIndex((item) => item.product === productId);
+  // Change the line where it is, so the cart rows keep their order.
+  if (index === -1 && amount > 0) items.push({ product: productId, quantity: amount });
+  else if (index !== -1 && amount > 0) items[index] = { product: productId, quantity: amount };
+  else if (index !== -1) items.splice(index, 1);
   write(items);
 }
 

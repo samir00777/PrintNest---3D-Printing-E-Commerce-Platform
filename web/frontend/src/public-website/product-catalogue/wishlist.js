@@ -32,7 +32,7 @@ export async function setSaved(productId, save) {
  * @param {Object} [options]
  * @param {(text: string) => void} [options.announce] - Screen reader message.
  * @param {(saved: boolean) => void} [options.onChange] - Called after Django saved the change.
- * @param {boolean} [options.withText=false] - Show "Save to wishlist" text next to the heart.
+ * @param {boolean} [options.withText=false] - Show the label as text next to the heart.
  * @returns {HTMLButtonElement}
  */
 export function WishlistButton(product, { announce = () => {}, onChange, withText = false } = {}) {
@@ -51,10 +51,11 @@ export function WishlistButton(product, { announce = () => {}, onChange, withTex
     [icon, text],
   );
 
+  // The label says what a click will do, so screen readers hear "Remove" once it is saved.
   const draw = () => {
-    button.setAttribute('aria-pressed', String(saved));
     icon.className = saved ? 'bi bi-heart-fill text-rose-600' : 'bi bi-heart text-ink-600';
-    text.textContent = withText ? (saved ? 'Saved' : 'Save to wishlist') : `Save ${product.name} to wishlist`;
+    if (withText) text.textContent = saved ? 'Remove from wishlist' : 'Save to wishlist';
+    else text.textContent = saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`;
   };
   draw();
 

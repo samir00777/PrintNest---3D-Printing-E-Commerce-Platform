@@ -24,7 +24,14 @@ function requestSent(saved, loggedIn) {
   return createEl('div', { role: 'status', class: 'rounded-card bg-white p-8 text-center shadow-soft' }, [
     createEl('i', { class: 'bi bi-send-check text-5xl text-success', 'aria-hidden': 'true' }),
     createEl('h2', { class: 'mt-3 text-2xl', text: 'Request sent' }),
-    createEl('p', { class: 'mt-2 text-ink-600', text: `We got "${saved.title}" and will email a quote to ${saved.email}.` }),
+    // The site sends no emails: logged-in customers see the reply in My orders,
+    // and staff answer visitors at the email address they gave.
+    createEl('p', {
+      class: 'mt-2 text-ink-600',
+      text: loggedIn
+        ? `We got "${saved.title}". Our reply with the price and date will show in My orders.`
+        : `We got "${saved.title}". We will reply to ${saved.email} with the price and date.`,
+    }),
     createEl('div', { class: 'mt-5 flex flex-wrap justify-center gap-4' }, [
       loggedIn && createEl('a', { href: '#/orders', class: LINK, text: 'Follow it in My orders' }),
       createEl('a', { href: '#/shop', class: LINK, text: 'Back to the shop' }),
@@ -132,7 +139,7 @@ export function render(container, ctx) {
   container.append(
     createEl('div', { class: 'mx-auto max-w-3xl' }, [
       createEl('h1', { class: 'text-3xl sm:text-4xl', text: 'Request a product' }),
-      createEl('p', { class: 'mb-8 mt-2 text-ink-600', text: 'Tell us what you need. We reply with a price within one working day, and you decide.' }),
+      createEl('p', { class: 'mb-8 mt-2 text-ink-600', text: 'Tell us what you need. We reply with a price, and you decide.' }),
       body,
     ]),
   );

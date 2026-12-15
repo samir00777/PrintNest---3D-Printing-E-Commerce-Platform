@@ -84,7 +84,7 @@ function checkoutSection(cart, onOrdered) {
       { name: 'phone', label: 'Phone', type: 'tel', required: true, autocomplete: 'tel' },
       { name: 'address', label: 'Address', type: 'textarea', required: true, autocomplete: 'street-address' },
       { name: 'city', label: 'City', required: true, autocomplete: 'address-level2' },
-      { name: 'postcode', label: 'PIN code', required: true, autocomplete: 'postal-code', inputmode: 'numeric' },
+      { name: 'postcode', label: 'PIN code', required: true, autocomplete: 'postal-code', inputmode: 'numeric', maxlength: 6, helperText: '6 digits.' },
       { name: 'note', label: 'Note for us', type: 'textarea', helperText: 'Optional.' },
     ],
     submitText: `Place order (${formatPrice(cart.total)})`,

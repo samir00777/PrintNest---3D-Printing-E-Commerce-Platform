@@ -133,7 +133,7 @@ export function render(container, ctx) {
           return EmptyState({
             icon: 'search',
             title: 'No products found',
-            message: "Try another word or category. Or ask us: we can print almost anything.",
+            message: 'Try another word or category, or ask us to print it for you.',
             action: requestLink(filters.search),
           });
         }
@@ -146,7 +146,8 @@ export function render(container, ctx) {
     'form',
     {
       role: 'search',
-      class: 'grid items-end gap-x-4 rounded-card bg-white p-4 shadow-soft sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_auto]',
+      // Phones: search on its own row, then material and sort side by side, so the products show sooner.
+      class: 'grid grid-cols-2 items-end gap-x-3 rounded-card bg-white p-4 shadow-soft sm:gap-x-4 lg:grid-cols-[1fr_12rem_12rem_auto]',
       on: {
         submit: (event) => {
           event.preventDefault();
@@ -158,9 +159,10 @@ export function render(container, ctx) {
       search,
       material,
       sort,
-      createEl('div', { class: 'mb-4' }, Button({ label: 'Search', icon: 'search', type: 'submit', className: 'w-full' })),
+      createEl('div', { class: 'col-span-2 mb-4 lg:col-span-1' }, Button({ label: 'Search', icon: 'search', type: 'submit', className: 'w-full' })),
     ],
   );
+  search.classList.add('col-span-2', 'lg:col-span-1');
   material.input.addEventListener('change', load);
   sort.input.addEventListener('change', load);
   inStock.addEventListener('change', load);
@@ -187,7 +189,7 @@ export function render(container, ctx) {
         createEl('section', { class: 'mt-12 flex flex-col items-start gap-4 rounded-card bg-ink-900 p-6 text-white sm:flex-row sm:items-center sm:justify-between sm:p-8' }, [
           createEl('div', {}, [
             createEl('h2', { class: 'text-2xl text-white', text: "Can't find what you need?" }),
-            createEl('p', { class: 'mt-1 text-white/80', text: 'Tell us about it. We reply with a price, and print it just for you.' }),
+            createEl('p', { class: 'mt-1 text-white/80', text: 'Tell us what it is. We reply with a price and print it for you.' }),
           ]),
           requestLink(''),
         ]),
