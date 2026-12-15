@@ -57,7 +57,7 @@ copy .env.example .env
 .venv\Scripts\python backend\manage.py migrate
 # A staff account for the admin pages (asks for email, username, password):
 .venv\Scripts\python backend\manage.py createsuperuser
-# Optional: a demo store with 8 categories, 28 products (some sold out) and FAQ (safe to run again):
+# Fill the shop: 8 categories, 28 products (some sold out) and FAQ. Without it the shop is empty (safe to run again):
 .venv\Scripts\python backend\manage.py seed_demo
 
 cd web\frontend
