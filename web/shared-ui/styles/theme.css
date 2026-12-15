@@ -37,5 +37,7 @@
   --shadow-soft: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 16px rgb(15 23 42 / 0.06);
 
   /* Layout */
-  --container-page: 1200px; /* max content width, also gives max-w-page */
+  /* Max content width (also gives max-w-page). 1440px fills a 1920px screen at
+     100% zoom without long empty bands left and right. */
+  --container-page: 1440px;
 }

@@ -10,8 +10,9 @@ const LINK_CLASSES =
  * Create the site header.
  *
  * @param {Object} options
- * @param {Array<{label: string, href: string, icon?: string}>} [options.links=[]] -
- *   Nav links; `icon` is a Bootstrap icon name without "bi-".
+ * @param {Array<{label: string, href: string, icon?: string, className?: string}>} [options.links=[]] -
+ *   Nav links; `icon` is a Bootstrap icon name without "bi-"; `className` is added to
+ *   the link's <li>, e.g. "sm:hidden" for a link that only phones need in the menu.
  * @param {Array<Node>} [options.actions=[]] - Extra elements on the right (cart, login...).
  * @param {string} [options.brandHref='#/'] - Where the logo links to.
  * @param {string} [options.brandSuffix] - Small tag after the logo, e.g. "Admin".
@@ -52,7 +53,7 @@ export function Header({ links = [], actions = [], brandHref = '#/', brandSuffix
         'hidden absolute inset-x-0 top-full border-b border-line bg-white px-4 py-2 shadow-soft ' +
         'lg:static lg:flex lg:items-center lg:gap-1 lg:border-0 lg:p-0 lg:shadow-none',
     },
-    [createEl('ul', { class: 'flex flex-col gap-1 lg:flex-row' }, linkEls.map((a) => createEl('li', {}, a)))],
+    [createEl('ul', { class: 'flex flex-col gap-1 lg:flex-row' }, linkEls.map((a, i) => createEl('li', { class: links[i].className || null }, a)))],
   );
 
   const toggle = createEl(

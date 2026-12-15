@@ -42,7 +42,7 @@
   }
 }
 
-// Page-width wrapper (max 1200px), mobile-first side padding.
+// Page-width wrapper (max 1440px), mobile-first side padding.
 // Kept outside @layer on purpose: Tailwind has its own `container` utility
 // with different max-widths, and un-layered CSS always wins over it.
 .container {
@@ -53,6 +53,10 @@
 
   @media (min-width: 768px) {
     padding-inline: 1.5rem;
+  }
+
+  @media (min-width: 1280px) {
+    padding-inline: 2rem;
   }
 }
 

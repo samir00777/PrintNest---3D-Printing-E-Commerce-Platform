@@ -96,7 +96,9 @@ async function readBody(response) {
 /** One fetch: build the request, wait for the answer, throw ApiError on failure. */
 async function send(method, path, { body, timeout, auth }) {
   const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (file uploads) sets its own Content-Type with the boundary.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
   const token = auth ? settings.getToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -109,7 +111,7 @@ async function send(method, path, { body, timeout, auth }) {
     response = await fetch(`${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined || isForm ? body : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch (error) {
@@ -143,7 +145,7 @@ async function send(method, path, { body, timeout, auth }) {
  * @param {string} method - "GET", "POST", "PUT", "PATCH" or "DELETE".
  * @param {string} path - Path after the base URL, e.g. "/health".
  * @param {Object} [options]
- * @param {*} [options.body] - Sent as JSON.
+ * @param {*} [options.body] - Sent as JSON, or as-is when it is a FormData (file upload).
  * @param {number} [options.timeout=10000] - Milliseconds before giving up.
  * @param {boolean} [options.auth=true] - Send the login token (false for public
  *   checks like /health and for the login calls themselves, so a wrong
