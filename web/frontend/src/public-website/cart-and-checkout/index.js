@@ -9,6 +9,7 @@ import { currentUser } from '@shared/utils/auth.js';
 import { createEl } from '@shared/utils/dom.js';
 import { formatPrice } from '@shared/utils/format.js';
 import { isLoggedIn } from '@shared/utils/jwt.js';
+import { ProductMedia, productUrl } from '../product-catalogue/product-card.js';
 import { clearCart, getCart, onCartChange, setQuantity } from './cart.js';
 
 const LINK = 'font-medium text-accent-700 underline underline-offset-4';
@@ -35,11 +36,20 @@ function lineControls(line) {
 
 /** One cart line as Django priced it. */
 function cartLine(line) {
+  // The picture: product photo or category art (sent by Django with the line).
+  const picture = createEl('div', { class: 'size-16 shrink-0 overflow-hidden rounded-btn bg-surface', 'aria-hidden': 'true' }, [
+    ProductMedia({ image: line.image, category_icon: line.category_icon, category_name: line.category_name, name: lineName(line) }, 'text-2xl'),
+  ]);
   return createEl('li', { class: 'flex flex-col gap-3 border-t border-line py-4 first:border-t-0 sm:flex-row sm:items-center' }, [
-    createEl('div', { class: 'flex-1' }, [
-      createEl('p', { class: 'font-medium text-ink-900', text: lineName(line) }),
-      line.product_name && createEl('p', { class: 'text-sm text-ink-600', text: `${formatPrice(line.unit_price)} each` }),
-      line.problem && createEl('p', { class: 'mt-1 text-sm font-medium text-danger', text: line.problem }),
+    createEl('div', { class: 'flex flex-1 items-center gap-4' }, [
+      picture,
+      createEl('div', {}, [
+        line.product_name
+          ? createEl('a', { href: productUrl({ id: line.product }), class: 'font-medium text-ink-900 hover:text-brand-700 hover:underline', text: lineName(line) })
+          : createEl('p', { class: 'font-medium text-ink-900', text: lineName(line) }),
+        line.product_name && createEl('p', { class: 'text-sm text-ink-600', text: `${formatPrice(line.unit_price)} each` }),
+        line.problem && createEl('p', { class: 'mt-1 text-sm font-medium text-danger', text: line.problem }),
+      ]),
     ]),
     lineControls(line),
     createEl('p', { class: 'w-28 font-semibold tabular-nums sm:text-right', text: formatPrice(line.line_total) }),

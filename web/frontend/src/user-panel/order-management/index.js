@@ -71,7 +71,7 @@ function requestCard(request, notice, reload) {
       createEl('p', { class: 'font-semibold', text: request.title }),
       StatusPill(request.status, request.status_label),
     ]),
-    createEl('p', { class: 'mt-1 text-sm text-ink-600', text: `Sent ${formatDate(request.created_at)} · ${request.quantity} × ${request.material_label}` }),
+    createEl('p', { class: 'mt-1 text-sm text-ink-600', text: `${request.kind_label} · sent ${formatDate(request.created_at)} · ${request.quantity} × ${request.material_label}` }),
     request.quoted_price && createEl('p', { class: 'mt-3 font-semibold', text: `Quote: ${formatPrice(request.quoted_price)}` }),
     request.reply && createEl('p', { class: 'mt-2 whitespace-pre-line rounded-btn bg-surface p-3 text-sm text-ink-900', text: request.reply }),
     hasQuote && createEl('div', { class: 'mt-3 flex flex-wrap gap-2' }, [answer('accept'), answer('decline')]),
@@ -100,14 +100,14 @@ export function render(container, ctx) {
     loadInto(requests, ctx, () => api.get('/requests/'), (list) =>
       list.length
         ? createEl('div', { class: 'grid gap-4 md:grid-cols-2' }, list.map((request) => requestCard(request, notice, loadRequests)))
-        : EmptyState({ icon: 'box-seam', title: 'No custom requests yet', action: createEl('a', { href: '#/custom-print', class: LINK, text: 'Ask for a custom print' }) }),
+        : EmptyState({ icon: 'lightbulb', title: 'No requests yet', action: createEl('a', { href: '#/request', class: LINK, text: 'Request a product' }) }),
     );
 
   container.append(
     createEl('h1', { class: 'mb-6 text-3xl', text: 'My orders' }),
     notice,
     orders,
-    createEl('h2', { class: 'mb-4 mt-10 text-2xl', text: 'Custom print requests' }),
+    createEl('h2', { class: 'mb-4 mt-10 text-2xl', text: 'My requests' }),
     requests,
   );
   loadOrders();

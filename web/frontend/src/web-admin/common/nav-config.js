@@ -4,8 +4,9 @@
 export const SIDEBAR_ITEMS = [
   { label: 'Dashboard', href: '#/admin/dashboard', icon: 'speedometer2' },
   { label: 'Products', href: '#/admin/products', icon: 'box-seam' },
+  { label: 'Categories', href: '#/admin/categories', icon: 'tags' },
   { label: 'Orders', href: '#/admin/orders', icon: 'receipt' },
-  { label: 'Custom requests', href: '#/admin/custom-requests', icon: 'rulers' },
+  { label: 'Requests', href: '#/admin/custom-requests', icon: 'lightbulb' },
   { label: 'Reviews', href: '#/admin/reviews', icon: 'star' },
   { label: 'Content & FAQ', href: '#/admin/content', icon: 'file-earmark-text' },
   { label: 'Store settings', href: '#/admin/settings', icon: 'gear' },

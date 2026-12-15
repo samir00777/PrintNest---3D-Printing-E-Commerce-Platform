@@ -4,7 +4,7 @@ import { Button } from '@shared/components/Button.js';
 import { Footer } from '@shared/components/Footer.js';
 import { Header } from '@shared/components/Header.js';
 import { createEl } from '@shared/utils/dom.js';
-import { ACCOUNT_URL, FOOTER_LINKS, LOGIN_URL, NAV_LINKS } from './nav-config.js';
+import { ACCOUNT_URL, FOOTER_LINKS, LOGIN_URL, NAV_LINKS, WISHLIST_URL } from './nav-config.js';
 
 const ACTION_CLASSES =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-btn px-2 text-sm font-medium hover:bg-brand-50 sm:px-3';
@@ -34,6 +34,13 @@ export function createLayout(root, { onLogout }) {
     ]),
   ]);
 
+  // Heart icon only (the header is full on laptops); the name is for screen readers.
+  // Phones get a "Wishlist" link in the menu instead (nav-config.js).
+  const wishlistLink = createEl('a', { href: WISHLIST_URL, class: `${ACTION_CLASSES.replace('inline-flex', 'hidden sm:inline-flex')} text-ink-900`, title: 'Wishlist' }, [
+    createEl('i', { class: 'bi bi-heart text-lg', 'aria-hidden': 'true' }),
+    createEl('span', { class: 'sr-only', text: 'Wishlist' }),
+  ]);
+
   const loginLink = createEl('a', { href: LOGIN_URL, class: `${ACTION_CLASSES} text-accent-700` }, [
     createEl('i', { class: 'bi bi-person-circle text-lg', 'aria-hidden': 'true' }),
     createEl('span', { class: 'hidden sm:inline', text: 'Login' }),
@@ -54,7 +61,7 @@ export function createLayout(root, { onLogout }) {
   logoutButton.classList.replace('px-3', 'px-2');
   logoutButton.classList.add('sm:px-3');
 
-  const header = Header({ links: NAV_LINKS, actions: [cartLink, loginLink, accountLink, logoutButton] });
+  const header = Header({ links: NAV_LINKS, actions: [wishlistLink, cartLink, loginLink, accountLink, logoutButton] });
   // tabindex -1: <main> can receive focus from code (skip link, route change)
   // without becoming a Tab stop.
   const main = createEl('main', { id: 'main', tabindex: '-1', class: 'container flex-1 py-8 outline-none' });

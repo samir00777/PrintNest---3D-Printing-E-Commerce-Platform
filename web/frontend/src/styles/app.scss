@@ -1,4 +1,29 @@
 // Styles only this frontend needs, for things Tailwind handles badly.
 // Use BEM class names and the theme CSS variables (no hex codes, no @apply).
 
-// TODO(week-2): add shop-specific styles here (e.g. product image placeholders).
+// Product picture used when staff have not uploaded a photo yet: the category
+// colour (Tailwind gradient classes) plus thin "layer lines" like a real 3D
+// print. Purely decorative.
+.pn-art {
+  position: relative;
+  overflow: hidden;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.35) 0,
+      rgb(255 255 255 / 0.35) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+    pointer-events: none;
+  }
+
+  &__icon {
+    position: relative; // above the layer lines
+    filter: drop-shadow(0 6px 10px rgb(15 23 42 / 0.15));
+  }
+}

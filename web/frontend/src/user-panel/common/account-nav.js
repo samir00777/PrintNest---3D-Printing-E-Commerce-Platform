@@ -1,4 +1,4 @@
-// Tabs shown at the top of every customer account page (orders, reviews, account).
+// Tabs shown at the top of every customer account page (orders, wishlist, reviews, account).
 import { createEl } from '@shared/utils/dom.js';
 import { ACCOUNT_LINKS } from './nav-config.js';
 

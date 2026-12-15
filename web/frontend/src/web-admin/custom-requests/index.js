@@ -1,5 +1,6 @@
-// Admin Custom requests page: requests from Django; staff send quotes,
-// reject or complete them. Django decides which steps are allowed.
+// Admin Requests page: customer requests from Django (missing products,
+// sold-out products, own designs); staff send quotes, reject or complete
+// them. Django decides which steps are allowed.
 import { openFormDialog } from '@shared/components/FormDialog.js';
 import { Input } from '@shared/components/Input.js';
 import { loadInto } from '@shared/components/PageStates.js';
@@ -14,6 +15,7 @@ import { formatDate, formatPrice } from '@shared/utils/format.js';
 function requestDetails(request) {
   const rows = [
     ['Status', StatusPill(request.status, request.status_label)],
+    ['Type', request.product_name ? `${request.kind_label}: ${request.product_name}` : request.kind_label],
     ['From', `${request.name} · ${request.email}${request.phone ? ` · ${request.phone}` : ''}`],
     ['Wants', `${request.quantity} × ${request.material_label}`],
     ['Details', request.description],
@@ -43,9 +45,14 @@ function requestDetails(request) {
  */
 export function render(container, ctx) {
   const notice = createEl('p', { role: 'status', class: 'mb-4 text-sm font-medium text-success empty:hidden' });
-  const filter = Input({ label: 'Show', name: 'status', type: 'select', options: [{ value: '', label: 'All requests' }] });
+  const filter = Input({ label: 'Status', name: 'status', type: 'select', options: [{ value: '', label: 'All statuses' }] });
+  const kindFilter = Input({ label: 'Type', name: 'kind', type: 'select', options: [{ value: '', label: 'All types' }] });
+  // Statuses and request types come from Django (GET /api/choices/).
   getChoices()
-    .then((choices) => filter.input.append(...choices.request_statuses.map((s) => createEl('option', { value: s.value, text: s.label }))))
+    .then((choices) => {
+      filter.input.append(...choices.request_statuses.map((s) => createEl('option', { value: s.value, text: s.label })));
+      kindFilter.input.append(...choices.request_kinds.map((k) => createEl('option', { value: k.value, text: k.label })));
+    })
     .catch(() => {});
   const body = createEl('div');
 
@@ -79,13 +86,18 @@ export function render(container, ctx) {
 
   const load = () => {
     const status = filter.getValue();
-    loadInto(body, ctx, () => api.get(`/requests/${status ? `?status=${encodeURIComponent(status)}` : ''}`), (requests) =>
+    const query = new URLSearchParams();
+    if (status) query.set('status', status);
+    if (kindFilter.getValue()) query.set('kind', kindFilter.getValue());
+    const queryText = query.toString();
+    loadInto(body, ctx, () => api.get(`/requests/${queryText ? `?${queryText}` : ''}`), (requests) =>
       Table({
-        caption: 'Custom requests',
+        caption: 'Customer requests',
         rowLabel: (row) => row.title,
         columns: [
           { key: 'created_at', label: 'Date', render: (row) => formatDate(row.created_at) },
           { key: 'title', label: 'Request' },
+          { key: 'kind_label', label: 'Type' },
           { key: 'name', label: 'Customer' },
           { key: 'material_label', label: 'Material' },
           { key: 'quantity', label: 'Qty', align: 'right' },
@@ -93,13 +105,14 @@ export function render(container, ctx) {
           { key: 'quoted_price', label: 'Quote', align: 'right', render: (row) => formatPrice(row.quoted_price) },
         ],
         rows: requests,
-        empty: { icon: 'rulers', title: status ? 'No requests with this status' : 'No custom requests yet' },
+        empty: { icon: 'lightbulb', title: queryText ? 'No requests match these filters' : 'No requests yet' },
         actions: [{ label: 'Open', icon: 'box-arrow-up-right', onClick: openRequest }],
       }),
     );
   };
   filter.input.addEventListener('change', load);
+  kindFilter.input.addEventListener('change', load);
 
-  container.append(notice, createEl('div', { class: 'max-w-xs' }, filter), body);
+  container.append(notice, createEl('div', { class: 'grid max-w-xl gap-x-4 sm:grid-cols-2' }, [filter, kindFilter]), body);
   load();
 }

@@ -1,5 +1,5 @@
 // Entry point of the PrintNest frontend. One app, one dev server (port 5173):
-// - shop pages          #/, #/shop, #/faq ...        (public-website/)
+// - shop pages          #/, #/shop, #/product, #/request ... (public-website/)
 // - customer pages      #/login, #/orders ...        (user-panel/)
 // - staff admin pages   #/admin/login, #/admin/...   (web-admin/)
 // Shop and customer pages share the site layout; admin pages use the sidebar layout.
@@ -22,9 +22,10 @@ import { createLayout as createSiteLayout } from './public-website/common/layout
 import { renderNotFound as renderSiteNotFound } from './public-website/common/not-found.js';
 import { render as renderFaq } from './public-website/content-and-faq/index.js';
 import { render as renderHome } from './public-website/content-and-faq/home.js';
-import { render as renderCustomPrint } from './public-website/custom-requests/index.js';
+import { render as renderRequest } from './public-website/custom-requests/index.js';
 import { render as renderTrackOrder } from './public-website/order-management/index.js';
 import { render as renderShop } from './public-website/product-catalogue/index.js';
+import { render as renderProduct } from './public-website/product-catalogue/product-page.js';
 
 // Customer account (user panel)
 import { render as renderLogin } from './user-panel/authentication/index.js';
@@ -34,6 +35,7 @@ import { authGuard, loginPathFor } from './user-panel/common/auth-guard.js';
 import { render as renderAccount } from './user-panel/customer-account/index.js';
 import { render as renderMyOrders } from './user-panel/order-management/index.js';
 import { render as renderMyReviews } from './user-panel/reviews/index.js';
+import { render as renderWishlist } from './user-panel/wishlist/index.js';
 
 // Staff admin (web admin)
 import { render as renderAiAssistant } from './web-admin/ai-assistant/index.js';
@@ -45,6 +47,7 @@ import { render as renderContent } from './web-admin/content-and-faq/index.js';
 import { render as renderCustomRequests } from './web-admin/custom-requests/index.js';
 import { render as renderDashboard } from './web-admin/dashboard-and-reports/index.js';
 import { render as renderAdminOrders } from './web-admin/order-management/index.js';
+import { render as renderCategories } from './web-admin/product-catalogue/categories.js';
 import { render as renderProducts } from './web-admin/product-catalogue/index.js';
 import { render as renderAdminReviews } from './web-admin/reviews/index.js';
 import { render as renderSettings } from './web-admin/store-settings/index.js';
@@ -59,7 +62,10 @@ const routes = {
   // Shop
   '/': { title: 'Home', render: renderHome },
   '/shop': { title: 'Shop', render: renderShop },
-  '/custom-print': { title: 'Custom print', render: renderCustomPrint },
+  '/product': { title: 'Product', render: renderProduct },
+  '/request': { title: 'Request a product', render: renderRequest },
+  // Old address of the request page: keep links working.
+  '/custom-print': { title: 'Request a product', guard: () => '/request?kind=custom', render: () => {} },
   '/cart': { title: 'Cart', render: renderCart },
   '/track-order': { title: 'Track order', render: renderTrackOrder },
   '/faq': { title: 'FAQ', render: renderFaq },
@@ -68,6 +74,7 @@ const routes = {
   '/login': { title: 'Log in', render: renderLogin },
   '/register': { title: 'Create an account', render: renderRegister },
   '/orders': { title: 'My orders', render: withAccountNav(renderMyOrders), meta: customer },
+  '/wishlist': { title: 'My wishlist', render: withAccountNav(renderWishlist), meta: customer },
   '/reviews': { title: 'My reviews', render: withAccountNav(renderMyReviews), meta: customer },
   '/account': { title: 'My account', render: withAccountNav(renderAccount), meta: customer },
 
@@ -76,6 +83,7 @@ const routes = {
   '/admin/login': { title: 'Staff login', render: renderAdminLogin },
   '/admin/dashboard': { title: 'Dashboard', render: renderDashboard, meta: staff },
   '/admin/products': { title: 'Products', render: renderProducts, meta: staff },
+  '/admin/categories': { title: 'Categories', render: renderCategories, meta: staff },
   '/admin/orders': { title: 'Orders', render: renderAdminOrders, meta: staff },
   '/admin/custom-requests': { title: 'Custom requests', render: renderCustomRequests, meta: staff },
   '/admin/reviews': { title: 'Reviews', render: renderAdminReviews, meta: staff },

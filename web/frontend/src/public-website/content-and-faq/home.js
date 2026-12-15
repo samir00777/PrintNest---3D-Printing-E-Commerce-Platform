@@ -1,35 +1,141 @@
-// Home page of the public website: hero, API status badge and links to
-// the custom print form and the shop.
+// Home page of the shop: hero, shop promises, categories, bestsellers from
+// Django (?featured=1), "how requests work" and the API status badge.
 import { ApiStatusBadge } from '@shared/components/ApiStatusBadge.js';
+import { api } from '@shared/utils/api.js';
 import { createEl } from '@shared/utils/dom.js';
+import { ProductArt, ProductGrid } from '../product-catalogue/product-card.js';
 
-/** Simple SVG cube drawing used instead of a photo (no images from the internet). */
-function heroIllustration() {
-  const svgNs = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNs, 'svg');
-  svg.setAttribute('viewBox', '0 0 200 200');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'h-40 w-40 sm:h-52 sm:w-52');
-  // Three faces of an isometric cube, plus "layer lines" like a 3D print.
-  const shapes = [
-    ['path', { d: 'M100 20 170 60 100 100 30 60z', class: 'fill-brand-50 stroke-brand-500' }],
-    ['path', { d: 'M30 60 100 100v80L30 140z', class: 'fill-white stroke-brand-500' }],
-    ['path', { d: 'M170 60 100 100v80l70-40z', class: 'fill-brand-500/15 stroke-brand-500' }],
-    ...[115, 130, 145, 160].map((y) => ['path', { d: `M30 ${y - 40}l70 40 70-40`, class: 'fill-none stroke-brand-500/40' }]),
-  ];
-  for (const [tag, attrs] of shapes) {
-    const el = document.createElementNS(svgNs, tag);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    el.setAttribute('stroke-width', '2');
-    el.setAttribute('stroke-linejoin', 'round');
-    svg.append(el);
-  }
-  return svg;
+const PRIMARY_LINK =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn bg-brand-700 px-6 font-medium text-white hover:brightness-95';
+const SECONDARY_LINK =
+  'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn border border-line bg-white px-6 font-medium text-ink-900 hover:bg-surface';
+
+/** A link styled as a button, with an icon. */
+const linkButton = (href, icon, text, classes) =>
+  createEl('a', { href, class: classes }, [createEl('i', { class: `bi bi-${icon}`, 'aria-hidden': 'true' }), text]);
+
+/** Section heading with an optional "See all" link on the right. */
+function sectionHeading(id, title, intro, link) {
+  return createEl('div', { class: 'mb-6 flex flex-wrap items-end justify-between gap-3' }, [
+    createEl('div', {}, [
+      createEl('h2', { id, class: 'text-2xl sm:text-3xl', text: title }),
+      intro && createEl('p', { class: 'mt-1 text-ink-600', text: intro }),
+    ]),
+    link &&
+      createEl('a', { href: link.href, class: 'inline-flex min-h-11 items-center gap-1 font-medium text-accent-700 hover:underline' }, [
+        link.text,
+        createEl('i', { class: 'bi bi-arrow-right', 'aria-hidden': 'true' }),
+      ]),
+  ]);
 }
 
-/** Small "spec" chip in the mono font, e.g. "0.2 mm layers". */
-const specChip = (text) =>
-  createEl('span', { class: 'rounded-btn border border-line bg-white px-2 py-1 font-mono text-xs text-ink-600', text });
+/** Hero: headline, buttons, API status and a 2x2 collage of category art. */
+function hero(apiStatus) {
+  const collage = createEl(
+    'div',
+    { class: 'grid grid-cols-2 gap-3', 'aria-hidden': 'true' },
+    [
+      ['laptop', 'Laptop stands'],
+      ['puzzle', 'Toys'],
+      ['phone', 'Phone & tablet stands'],
+      ['flower1', 'Planters'],
+    ].map(([icon, key]) => createEl('div', { class: 'aspect-square overflow-hidden rounded-card shadow-soft' }, ProductArt(icon, key, 'text-6xl sm:text-7xl'))),
+  );
+
+  return createEl(
+    'section',
+    {
+      'aria-labelledby': 'hero-title',
+      class: 'grid items-center gap-10 overflow-hidden rounded-card bg-white p-6 shadow-soft sm:p-10 lg:grid-cols-[1.1fr_1fr] xl:p-14',
+    },
+    [
+      createEl('div', {}, [
+        apiStatus,
+        createEl('h1', { id: 'hero-title', class: 'mt-6 text-4xl leading-tight sm:text-5xl xl:text-6xl', text: '3D prints for your desk, home and play' }),
+        createEl('p', {
+          class: 'mt-4 max-w-xl text-lg text-ink-600',
+          text: "Laptop stands, phone stands, toys and more, printed in our workshop. Can't find it? Request it and we print it for you.",
+        }),
+        createEl('div', { class: 'mt-8 flex flex-col gap-3 sm:flex-row' }, [
+          linkButton('#/shop', 'shop', 'Shop now', PRIMARY_LINK),
+          linkButton('#/request', 'lightbulb', 'Request a product', SECONDARY_LINK),
+        ]),
+      ]),
+      collage,
+    ],
+  );
+}
+
+/** Four short shop promises under the hero. */
+const promises = () =>
+  createEl(
+    'ul',
+    { class: 'mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4' },
+    [
+      ['printer', 'Printed in-house', 'PLA, PETG, TPU and resin'],
+      ['truck', 'Ships in 2-3 days', 'Ready-made prints'],
+      ['patch-check', 'Quality checked', 'Every print, before packing'],
+      ['lightbulb', 'Request anything', 'We quote within 1 day'],
+    ].map(([icon, title, text]) =>
+      createEl('li', { class: 'flex items-center gap-3 rounded-card bg-white p-4 shadow-soft' }, [
+        createEl('span', { class: 'flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xl text-brand-700' }, [
+          createEl('i', { class: `bi bi-${icon}`, 'aria-hidden': 'true' }),
+        ]),
+        createEl('span', {}, [
+          createEl('span', { class: 'block font-medium text-ink-900', text: title }),
+          createEl('span', { class: 'block text-sm text-ink-600', text }),
+        ]),
+      ]),
+    ),
+  );
+
+/** Category tiles (from Django) linking to the filtered shop. */
+const categoryTiles = (categories) =>
+  createEl(
+    'ul',
+    { class: 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' },
+    categories.map((c) =>
+      createEl('li', {}, [
+        createEl('a', { href: `#/shop?category=${encodeURIComponent(c.slug)}`, class: 'group block overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg' }, [
+          createEl('div', { class: 'aspect-[16/10]' }, ProductArt(c.icon, c.name, 'text-5xl sm:text-6xl')),
+          createEl('div', { class: 'flex items-center justify-between gap-2 p-3 sm:p-4' }, [
+            createEl('span', { class: 'font-medium text-ink-900 group-hover:text-brand-700', text: c.name }),
+            createEl('span', { class: 'text-xs tabular-nums text-ink-600', text: `${c.product_count} items` }),
+          ]),
+        ]),
+      ]),
+    ),
+  );
+
+/** "Can't find it?" band with the three request steps. */
+const requestSteps = () =>
+  createEl('section', { 'aria-labelledby': 'request-title', class: 'mt-16 rounded-card bg-ink-900 p-6 text-white sm:p-10' }, [
+    createEl('div', { class: 'grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-center' }, [
+      createEl('div', {}, [
+        createEl('h2', { id: 'request-title', class: 'text-3xl text-white', text: "Can't find it? Request it." }),
+        createEl('p', { class: 'mt-3 text-white/80', text: 'A product we do not sell, a sold-out item or your own design: we print it for you.' }),
+        createEl('div', { class: 'mt-6' }, linkButton('#/request', 'send', 'Send a request', PRIMARY_LINK)),
+      ]),
+      createEl(
+        'ol',
+        { class: 'grid gap-4 sm:grid-cols-3' },
+        [
+          ['chat-square-text', 'Tell us', 'What you need, the size and the colour. A link to a 3D model helps.'],
+          ['tag', 'Get a quote', 'We reply with a price. You accept or decline in My orders.'],
+          ['box-seam', 'We print & ship', 'Printed, checked and delivered to your door.'],
+        ].map(([icon, title, text], index) =>
+          createEl('li', { class: 'rounded-card bg-white/10 p-5' }, [
+            createEl('span', { class: 'flex items-center gap-2 text-sm font-semibold text-brand-500' }, [
+              createEl('i', { class: `bi bi-${icon} text-lg`, 'aria-hidden': 'true' }),
+              `Step ${index + 1}`,
+            ]),
+            createEl('h3', { class: 'mt-2 text-lg text-white', text: title }),
+            createEl('p', { class: 'mt-1 text-sm text-white/80', text }),
+          ]),
+        ),
+      ),
+    ]),
+  ]);
 
 /**
  * Draw the home page.
@@ -43,50 +149,44 @@ export function render(container, ctx) {
   const apiStatus = ApiStatusBadge();
   ctx.onLeave(apiStatus.stop);
 
-  const customPrintLink = createEl(
-    'a',
-    {
-      href: '#/custom-print',
-      class: 'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn bg-brand-700 px-6 font-medium text-white hover:brightness-95',
-    },
-    [createEl('i', { class: 'bi bi-box-seam', 'aria-hidden': 'true' }), 'Start a custom print'],
-  );
+  const status = createEl('p', { role: 'status', class: 'sr-only' });
+  const announce = (text) => {
+    status.textContent = '';
+    window.setTimeout(() => {
+      status.textContent = text;
+    }, 50);
+  };
+  const categoriesSlot = createEl('div');
+  const featuredSlot = createEl('div');
 
-  const shopLink = createEl(
-    'a',
-    {
-      href: '#/shop',
-      class:
-        'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn border border-line bg-white px-6 font-medium text-ink-900 hover:bg-surface',
-    },
-    [createEl('i', { class: 'bi bi-shop', 'aria-hidden': 'true' }), 'Browse the shop'],
-  );
+  const categoriesSection = createEl('section', { 'aria-labelledby': 'categories-title', class: 'mt-16', hidden: true }, [
+    sectionHeading('categories-title', 'Shop by category', null, { href: '#/shop', text: 'All products' }),
+    categoriesSlot,
+  ]);
+  const featuredSection = createEl('section', { 'aria-labelledby': 'featured-title', class: 'mt-16', hidden: true }, [
+    sectionHeading('featured-title', 'Bestsellers', 'Our most-loved prints this month.', { href: '#/shop', text: 'See all' }),
+    featuredSlot,
+  ]);
 
-  const hero = createEl(
-    'section',
-    {
-      'aria-labelledby': 'hero-title',
-      class: 'grid items-center gap-8 rounded-card bg-white p-6 shadow-soft sm:p-10 md:grid-cols-[1fr_auto]',
-    },
-    [
-      createEl('div', {}, [
-        apiStatus,
-        createEl('h1', {
-          id: 'hero-title',
-          class: 'mt-6 text-4xl leading-tight sm:text-5xl',
-          text: '3D prints, made for you',
-        }),
-        createEl('p', {
-          class: 'mt-4 max-w-xl text-lg text-ink-600',
-          text: 'Shop ready-made prints or send us your own design. We print it, check it and ship it to your door.',
-        }),
-        createEl('div', { class: 'mt-6 flex flex-wrap gap-2' }, [specChip('0.2 mm layers'), specChip('PLA · PETG · TPU'), specChip('±0.1 mm')]),
-        createEl('div', { class: 'mt-8 flex flex-col gap-3 sm:flex-row' }, [customPrintLink, shopLink]),
-      ]),
-      createEl('div', { class: 'flex justify-center rounded-card bg-brand-50 p-6' }, heroIllustration()),
-    ],
-  );
+  container.append(hero(apiStatus), promises(), status, categoriesSection, featuredSection, requestSteps());
 
-  // TODO(week-2): add featured products and "How it works" sections.
-  container.append(hero);
+  // The sections only appear when Django answers (the badge above explains
+  // what is wrong when it does not).
+  api
+    .get('/catalog/categories/')
+    .then((categories) => {
+      const shown = categories.filter((c) => c.product_count > 0);
+      if (!ctx.isCurrent() || !shown.length) return;
+      categoriesSlot.replaceChildren(categoryTiles(shown));
+      categoriesSection.hidden = false;
+    })
+    .catch(() => {});
+  api
+    .get('/catalog/products/?featured=1')
+    .then((products) => {
+      if (!ctx.isCurrent() || !products.length) return;
+      featuredSlot.replaceChildren(ProductGrid(products.slice(0, 8), { announce, columns: 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' }));
+      featuredSection.hidden = false;
+    })
+    .catch(() => {});
 }
