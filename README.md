@@ -28,39 +28,50 @@ Frontend areas (one app, hash routes):
 - Frontend: HTML, vanilla JavaScript (ES modules), Tailwind CSS v4, SCSS, Bootstrap Icons
 - Build tools: Node.js + npm with Vite (no Node server)
 
+## Project root files
+
+| File | What it is |
+|---|---|
+| `.venv/` | The one Python environment (Python 3.12) for the backend. Not in git. |
+| `requirements.txt` | Python packages for the backend. |
+| `.env.example` | Settings for BOTH servers. Copy it to `.env` (not in git). |
+| `run.py` | Starts both servers with one command. |
+
 ## Getting started
 
 <!-- TODO(week-1): full prerequisites and macOS/Linux steps (task W1-F1) -->
 
-First-time setup on Windows (PowerShell), from the project folder:
+You need Python 3.12+ and Node.js (LTS). First-time setup on Windows
+(PowerShell), from the project root folder:
 
 ```powershell
-# Backend
-cd backend
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env          # then set DJANGO_SECRET_KEY to a long random value
-.venv\Scripts\python manage.py migrate
-cd ..
+copy .env.example .env
+# Open .env and set DJANGO_SECRET_KEY to a long random value. Make one with:
+.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(50))"
 
-# Frontend
+.venv\Scripts\python backend\manage.py migrate
+
 cd web\frontend
 npm install
-copy .env.example .env
 cd ..\..
 ```
 
-Run (two terminals):
+Run both servers (one terminal, from the project root):
 
 ```powershell
-# Terminal 1 — API on http://127.0.0.1:8000
-cd backend
-.venv\Scripts\python manage.py runserver
-
-# Terminal 2 — website on http://localhost:5173
-cd web\frontend
-npm run dev
+.venv\Scripts\python run.py
 ```
 
-Then open http://localhost:5173. In development, the login pages have
-**Dev login** buttons that create a fake token (no login API yet).
+Then open http://localhost:5173 (the API is on http://127.0.0.1:8000).
+Press **Ctrl+C** once to stop both. `run.py` first checks the setup and
+tells you the exact command to fix anything that is missing, including a
+port that another program is already using.
+
+In development, the login pages have **Dev login** buttons that create a
+fake token (no login API yet).
+
+You can still start the servers one by one if you prefer (two terminals):
+`cd backend; ..\.venv\Scripts\python manage.py runserver` and
+`cd web\frontend; npm run dev`.
