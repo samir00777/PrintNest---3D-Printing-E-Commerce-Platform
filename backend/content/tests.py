@@ -120,4 +120,4 @@ class SeedDemoTests(ApiTestCase):
         self.assertFalse(Product.objects.filter(category__isnull=True).exists())
         self.assertGreaterEqual(Product.objects.filter(stock=0).count(), 5)
         self.assertGreaterEqual(Product.objects.filter(is_featured=True).count(), 4)
-        self.assertEqual(len(self.client.get(FAQS).data), 6)
+        self.assertEqual(len(self.client.get(FAQS).data), 7)

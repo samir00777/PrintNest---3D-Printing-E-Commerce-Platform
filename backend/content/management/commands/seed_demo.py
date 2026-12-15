@@ -122,6 +122,7 @@ DEMO_PRODUCTS = [
 
 DEMO_FAQS = [
     ("How long does delivery take?", "Ready-made prints ship in 2-3 working days. Custom prints depend on the quote."),
+    ("How do I pay?", "You pay when your order arrives, in cash or by UPI. Delivery is free."),
     ("Which materials do you print with?", "PLA, PETG, ABS, flexible TPU and resin."),
     ("A product is sold out. Can I still get it?",
      "Yes. Open the product and press Request this item. We tell you the price and when we can print it."),
