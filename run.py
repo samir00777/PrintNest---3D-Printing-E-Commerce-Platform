@@ -25,6 +25,8 @@ FRONTEND_DIR = ROOT / "web" / "frontend"
 IS_WINDOWS = os.name == "nt"
 BACKEND_PORT = 8000
 FRONTEND_PORT = 5173
+# Import names of the packages in requirements.txt that the backend needs.
+PYTHON_PACKAGES = ("django", "corsheaders", "rest_framework", "rest_framework_simplejwt", "dotenv")
 
 
 def port_in_use(port):
@@ -42,9 +44,10 @@ def find_problems():
             f"Python 3.12+ is needed, this is {sys.version.split()[0]}. "
             "Run this file with the project's .venv Python (see the README)."
         )
-    if importlib.util.find_spec("django") is None:
+    missing = [name for name in PYTHON_PACKAGES if importlib.util.find_spec(name) is None]
+    if missing:
         problems.append(
-            "Django is not installed in this Python. Run:\n"
+            f"Python packages are missing ({', '.join(missing)}). Run:\n"
             "      .venv\\Scripts\\python -m pip install -r requirements.txt"
         )
     if not (ROOT / ".env").is_file():
@@ -62,6 +65,16 @@ def find_problems():
                 "server or another project. Stop it (Ctrl+C in its terminal) and try again."
             )
     return problems
+
+
+def apply_migrations():
+    """Bring the database up to date (e.g. new tables after a git pull).
+
+    Returns True if it worked.
+    """
+    print("[run] updating the database: manage.py migrate")
+    result = subprocess.run([sys.executable, "manage.py", "migrate", "--noinput"], cwd=BACKEND_DIR, check=False)
+    return result.returncode == 0
 
 
 def start(name, command, cwd):
@@ -97,6 +110,10 @@ def main():
         print("[run] Please fix this first:")
         for problem in problems:
             print(f"  - {problem}")
+        return 1
+
+    if not apply_migrations():
+        print("[run] The database update failed; read the error above.")
         return 1
 
     servers = {
