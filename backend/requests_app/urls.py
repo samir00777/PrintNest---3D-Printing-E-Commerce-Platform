@@ -1,6 +1,12 @@
-"""URL routes for the requests_app API (custom 3D print requests and quotes)."""
+"""URL routes for the custom requests API (mounted at /api/requests/)."""
+
+from rest_framework.routers import SimpleRouter
+
+from . import views
 
 app_name = "requests_app"
 
-# TODO(week-2): add requests_app endpoints.
-urlpatterns = []
+router = SimpleRouter()
+router.register("", views.CustomRequestViewSet, basename="custom-request")
+
+urlpatterns = router.urls
