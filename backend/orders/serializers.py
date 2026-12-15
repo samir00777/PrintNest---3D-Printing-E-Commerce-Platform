@@ -89,10 +89,10 @@ class PlaceOrderSerializer(serializers.Serializer):
         return value.strip()
 
     def validate_postcode(self, value):
-        """Letters, digits and spaces only (e.g. Indian PIN "411001")."""
-        code = value.strip().upper()
-        if not re.fullmatch(r"[A-Z0-9 ]{3,10}", code):
-            raise serializers.ValidationError("Enter a valid postcode.")
+        """An Indian PIN code: 6 digits, not starting with 0 (e.g. "411001")."""
+        code = re.sub(r"\s", "", value)
+        if not re.fullmatch(r"[1-9]\d{5}", code):
+            raise serializers.ValidationError("Enter a 6-digit PIN code.")
         return code
 
     def create(self, validated_data):

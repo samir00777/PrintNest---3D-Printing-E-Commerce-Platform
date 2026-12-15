@@ -96,6 +96,8 @@ class PlaceOrderTests(OrderTestCase):
             ([{"product": self.clip.pk, "quantity": 0}], {}, "items"),
             (good_item, {"phone": "12ab"}, "phone"),
             (good_item, {"postcode": "!!"}, "postcode"),
+            (good_item, {"postcode": "12345"}, "postcode"),
+            (good_item, {"postcode": "011001"}, "postcode"),
             (good_item, {"full_name": ""}, "full_name"),
         ]
         for items, changes, field in cases:
