@@ -139,7 +139,11 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Create what is missing and say how many were added."""
-        StoreSettings.load()
+        store = StoreSettings.load()
+        if not store.support_email:
+            # A demo address (.example is reserved, it never reaches anyone).
+            store.support_email = "help@printnest.example"
+            store.save()
 
         categories = {}
         new_categories = 0

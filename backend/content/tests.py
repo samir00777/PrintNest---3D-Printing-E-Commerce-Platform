@@ -105,6 +105,9 @@ class SeedDemoTests(ApiTestCase):
         from catalog.models import Category
 
         call_command("seed_demo", stdout=StringIO())
+        # The footer's contact email is filled in, but an email staff set is kept.
+        self.assertEqual(StoreSettings.load().support_email, "help@printnest.example")
+        StoreSettings.objects.update(support_email="shop@example.com")
         Product.objects.filter(sku="PN-TY-004").update(price="1.00")
         out = StringIO()
         call_command("seed_demo", stdout=out)
@@ -112,6 +115,7 @@ class SeedDemoTests(ApiTestCase):
         self.assertEqual(Category.objects.count(), 8)
         self.assertEqual(Product.objects.count(), 28)
         self.assertEqual(str(Product.objects.get(sku="PN-TY-004").price), "1.00")
+        self.assertEqual(StoreSettings.load().support_email, "shop@example.com")
         # Every product is in a category, and the shop has sold-out and featured items.
         self.assertFalse(Product.objects.filter(category__isnull=True).exists())
         self.assertGreaterEqual(Product.objects.filter(stock=0).count(), 5)
