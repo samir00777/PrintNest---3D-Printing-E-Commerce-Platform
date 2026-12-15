@@ -119,7 +119,7 @@ them in the browser to read the data. "Staff" means a user with `is_staff`.
 | `POST, PATCH, DELETE catalog/products/<id>/` | staff | Add, edit, delete products. |
 | `POST, DELETE catalog/products/<id>/image/` | staff | Upload (JPG/PNG/WebP, max 2 MB, checked by Django) or remove the product photo. |
 | `GET, POST catalog/wishlist/`, `DELETE catalog/wishlist/<product id>/` | logged in | Your saved products. Product lists also say `in_wishlist` for you. |
-| `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`): lines, total, stock problems. |
+| `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`): lines, subtotal, delivery fee (free for now), total, how to pay (on delivery) and stock problems. |
 | `GET, POST orders/` | logged in | Your orders / place an order. Django works out the total and takes the stock. Staff see all (`?status=`). |
 | `PATCH orders/<id>/` | staff | Next status; only allowed steps (e.g. pending → confirmed). |
 | `POST orders/<id>/cancel/` | owner (while pending) or staff | Cancel; items go back into stock. |

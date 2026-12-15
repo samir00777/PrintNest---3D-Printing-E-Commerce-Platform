@@ -89,16 +89,29 @@ function checkoutSection(cart, onOrdered) {
     ],
     submitText: `Place order (${formatPrice(cart.total)})`,
     // Only ids and quantities are sent: Django works out the price again.
-    onSubmit: async (values) => onOrdered(await api.post('/orders/', { ...values, items: getCart() })),
+    onSubmit: async (values) => onOrdered(await api.post('/orders/', { ...values, items: getCart() }), cart.payment_note),
   });
   return createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, [
     createEl('h2', { class: 'mb-4 text-xl', text: 'Delivery details' }),
+    // How to pay comes from Django (orders/services.py), like the prices.
+    createEl('p', { class: 'mb-4 flex gap-2 rounded-btn bg-brand-50 px-3 py-2 text-sm text-ink-900' }, [
+      createEl('i', { class: 'bi bi-cash-coin text-brand-700', 'aria-hidden': 'true' }),
+      cart.payment_note,
+    ]),
     form,
   ]);
 }
 
-/** Thank-you box after Django saved the order. */
-function orderPlaced(order) {
+/** One "label ... amount" row of the cart summary. */
+function summaryRow(label, value, extra = 'text-ink-600') {
+  return createEl('div', { class: `flex justify-between ${extra}` }, [
+    createEl('dt', { text: label }),
+    createEl('dd', { class: 'tabular-nums', text: value }),
+  ]);
+}
+
+/** Thank-you box after Django saved the order, with how to pay (from Django). */
+function orderPlaced(order, paymentNote) {
   return createEl('div', { role: 'status', class: 'rounded-card bg-white p-6 text-center shadow-soft' }, [
     createEl('i', { class: 'bi bi-bag-check text-4xl text-success', 'aria-hidden': 'true' }),
     createEl('h2', { class: 'mt-2 text-2xl', text: 'Thank you! Your order is placed.' }),
@@ -107,6 +120,7 @@ function orderPlaced(order) {
       createEl('span', { class: 'font-mono font-semibold text-ink-900', text: order.number }),
       ` · total ${formatPrice(order.total)}`,
     ]),
+    paymentNote && createEl('p', { class: 'mt-1 text-ink-600', text: paymentNote }),
     createEl('a', { href: '#/orders', class: `${LINK} mt-4 inline-block`, text: 'See my orders' }),
   ]);
 }
@@ -122,11 +136,11 @@ export function render(container, ctx) {
   const body = createEl('div');
   container.append(createEl('h1', { class: 'mb-6 text-3xl', text: 'Cart' }), body);
 
-  const showOrdered = (order) => {
+  const showOrdered = (order, paymentNote) => {
     // Stop first: otherwise emptying the cart reloads it and hides the thank-you.
     stopWatching();
     clearCart();
-    body.replaceChildren(orderPlaced(order));
+    body.replaceChildren(orderPlaced(order, paymentNote));
   };
 
   const draw = (cart) => {
@@ -141,9 +155,11 @@ export function render(container, ctx) {
     return createEl('div', { class: 'grid items-start gap-6 lg:grid-cols-[1fr_24rem]' }, [
       createEl('section', { 'aria-label': 'Items', class: 'rounded-card bg-white px-6 py-2 shadow-soft' }, [
         createEl('ul', {}, cart.lines.map(cartLine)),
-        createEl('p', { class: 'flex justify-between border-t border-line py-4 text-lg font-semibold' }, [
-          'Total',
-          createEl('span', { class: 'tabular-nums', text: formatPrice(cart.total) }),
+        // All three amounts are worked out by Django.
+        createEl('dl', { class: 'border-t border-line py-4' }, [
+          summaryRow('Items', formatPrice(cart.subtotal)),
+          summaryRow('Delivery', Number(cart.delivery_fee) === 0 ? 'Free' : formatPrice(cart.delivery_fee)),
+          summaryRow('Total', formatPrice(cart.total), 'mt-2 text-lg font-semibold text-ink-900'),
         ]),
       ]),
       checkoutSection(cart, showOrdered),
