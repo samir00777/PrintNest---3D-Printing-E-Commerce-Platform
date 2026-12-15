@@ -29,6 +29,7 @@ const FIELD_CLASSES =
  * @param {number} [options.max] - Largest value for "number" fields.
  * @param {string} [options.step] - Step for "number" fields, e.g. "0.01" for prices.
  * @param {string} [options.inputmode] - Phone keyboard hint, e.g. "numeric".
+ * @param {number} [options.maxlength] - Most characters the field accepts.
  * @returns {HTMLDivElement} Wrapper element with extra methods:
  *   `setError(msg)`, `getValue()`, `setValue(value)` and the `input` property.
  */
@@ -47,6 +48,7 @@ export function Input({
   max,
   step,
   inputmode,
+  maxlength,
 } = {}) {
   idCounter += 1;
   const inputId = id || `field-${name || 'input'}-${idCounter}`;
@@ -76,6 +78,7 @@ export function Input({
       max,
       step,
       inputmode,
+      maxlength,
       class: FIELD_CLASSES,
     },
     // Option labels are set as text, so API values can't inject HTML.

@@ -13,13 +13,15 @@ const LINK_CLASSES =
  * @param {Array<{label: string, href: string, icon?: string, className?: string}>} [options.links=[]] -
  *   Nav links; `icon` is a Bootstrap icon name without "bi-"; `className` is added to
  *   the link's <li>, e.g. "sm:hidden" for a link that only phones need in the menu.
+ * @param {Array<HTMLElement>} [options.menuActions=[]] - Extra items (e.g. a Logout button)
+ *   added at the end of the menu list, each in its own <li>.
  * @param {Array<Node>} [options.actions=[]] - Extra elements on the right (cart, login...).
  * @param {string} [options.brandHref='#/'] - Where the logo links to.
  * @param {string} [options.brandSuffix] - Small tag after the logo, e.g. "Admin".
  * @returns {HTMLElement} The <header>, with extra methods:
  *   `setActive(href)` highlights the current link and `closeMenu()` closes the mobile menu.
  */
-export function Header({ links = [], actions = [], brandHref = '#/', brandSuffix } = {}) {
+export function Header({ links = [], actions = [], menuActions = [], brandHref = '#/', brandSuffix } = {}) {
   const navId = `site-nav-${Math.random().toString(36).slice(2, 8)}`;
 
   const logo = createEl(
@@ -53,7 +55,12 @@ export function Header({ links = [], actions = [], brandHref = '#/', brandSuffix
         'hidden absolute inset-x-0 top-full border-b border-line bg-white px-4 py-2 shadow-soft ' +
         'lg:static lg:flex lg:items-center lg:gap-1 lg:border-0 lg:p-0 lg:shadow-none',
     },
-    [createEl('ul', { class: 'flex flex-col gap-1 lg:flex-row' }, linkEls.map((a, i) => createEl('li', { class: links[i].className || null }, a)))],
+    [
+      createEl('ul', { class: 'flex flex-col gap-1 lg:flex-row' }, [
+        ...linkEls.map((a, i) => createEl('li', { class: links[i].className || null }, a)),
+        ...menuActions.map((item) => createEl('li', {}, item)),
+      ]),
+    ],
   );
 
   const toggle = createEl(
