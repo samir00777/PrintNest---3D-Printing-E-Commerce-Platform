@@ -94,13 +94,13 @@ export function render(container, ctx) {
     loadInto(orders, ctx, () => api.get('/orders/'), (list) =>
       list.length
         ? createEl('div', { class: 'grid gap-4 md:grid-cols-2' }, list.map((order) => orderCard(order, notice, loadOrders)))
-        : EmptyState({ icon: 'bag', title: 'No orders yet', action: createEl('a', { href: '#/shop', class: LINK, text: 'Go to the shop' }) }),
+        : EmptyState({ icon: 'bag', title: 'No orders yet', action: createEl('a', { href: '#/shop', class: `${LINK} inline-flex min-h-11 items-center`, text: 'Go to the shop' }) }),
     );
   const loadRequests = () =>
     loadInto(requests, ctx, () => api.get('/requests/'), (list) =>
       list.length
         ? createEl('div', { class: 'grid gap-4 md:grid-cols-2' }, list.map((request) => requestCard(request, notice, loadRequests)))
-        : EmptyState({ icon: 'lightbulb', title: 'No requests yet', action: createEl('a', { href: '#/request', class: LINK, text: 'Request a product' }) }),
+        : EmptyState({ icon: 'lightbulb', title: 'No requests yet', action: createEl('a', { href: '#/request', class: `${LINK} inline-flex min-h-11 items-center`, text: 'Request a product' }) }),
     );
 
   container.append(
