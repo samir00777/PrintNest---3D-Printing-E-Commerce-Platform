@@ -102,11 +102,18 @@ class SeedDemoTests(ApiTestCase):
 
         from catalog.models import Product
 
+        from catalog.models import Category
+
         call_command("seed_demo", stdout=StringIO())
-        Product.objects.filter(sku="PN-DEMO-001").update(price="1.00")
+        Product.objects.filter(sku="PN-TY-004").update(price="1.00")
         out = StringIO()
         call_command("seed_demo", stdout=out)
-        self.assertIn("Added 0 products and 0 FAQ entries", out.getvalue())
-        self.assertEqual(Product.objects.count(), 4)
-        self.assertEqual(str(Product.objects.get(sku="PN-DEMO-001").price), "1.00")
-        self.assertEqual(len(self.client.get(FAQS).data), 4)
+        self.assertIn("Added 0 categories, 0 products and 0 FAQ entries", out.getvalue())
+        self.assertEqual(Category.objects.count(), 8)
+        self.assertEqual(Product.objects.count(), 28)
+        self.assertEqual(str(Product.objects.get(sku="PN-TY-004").price), "1.00")
+        # Every product is in a category, and the shop has sold-out and featured items.
+        self.assertFalse(Product.objects.filter(category__isnull=True).exists())
+        self.assertGreaterEqual(Product.objects.filter(stock=0).count(), 5)
+        self.assertGreaterEqual(Product.objects.filter(is_featured=True).count(), 4)
+        self.assertEqual(len(self.client.get(FAQS).data), 6)
