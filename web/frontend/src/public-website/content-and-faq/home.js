@@ -3,7 +3,7 @@
 import { ApiStatusBadge } from '@shared/components/ApiStatusBadge.js';
 import { api } from '@shared/utils/api.js';
 import { createEl } from '@shared/utils/dom.js';
-import { ProductArt, ProductGrid } from '../product-catalogue/product-card.js';
+import { ProductArt, ProductGrid, ProductMedia } from '../product-catalogue/product-card.js';
 
 const PRIMARY_LINK =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-btn bg-brand-700 px-6 font-medium text-white hover:brightness-95';
@@ -29,7 +29,11 @@ function sectionHeading(id, title, intro, link) {
   ]);
 }
 
-/** Hero: headline, buttons, API status and a 2x2 collage of category art. */
+/**
+ * Hero: headline, buttons, API status and a 2x2 collage. The collage shows
+ * category art first and bestseller photos once Django sent them
+ * (`hero.showPhotos(products)`).
+ */
 function hero(apiStatus) {
   const collage = createEl(
     'div',
@@ -42,7 +46,7 @@ function hero(apiStatus) {
     ].map(([icon, key]) => createEl('div', { class: 'aspect-square overflow-hidden rounded-card shadow-soft' }, ProductArt(icon, key, 'text-6xl sm:text-7xl'))),
   );
 
-  return createEl(
+  const section = createEl(
     'section',
     {
       'aria-labelledby': 'hero-title',
@@ -64,6 +68,16 @@ function hero(apiStatus) {
       collage,
     ],
   );
+
+  /** Swap the art for up to four bestseller photos (products without a photo are skipped). */
+  section.showPhotos = (products) => {
+    const withPhoto = products.filter((product) => product.image).slice(0, 4);
+    if (withPhoto.length < 4) return; // keep the full 2x2 art rather than a half-empty collage
+    collage.replaceChildren(
+      ...withPhoto.map((product) => createEl('div', { class: 'aspect-square overflow-hidden rounded-card bg-surface shadow-soft' }, ProductMedia(product))),
+    );
+  };
+  return section;
 }
 
 /** Four short shop promises under the hero. */
@@ -97,7 +111,14 @@ const categoryTiles = (categories) =>
     categories.map((c) =>
       createEl('li', {}, [
         createEl('a', { href: `#/shop?category=${encodeURIComponent(c.slug)}`, class: 'group block overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg' }, [
-          createEl('div', { class: 'aspect-[16/10]' }, ProductArt(c.icon, c.name, 'text-5xl sm:text-6xl')),
+          // A photo from the category (chosen by Django), or the category icon art.
+          createEl(
+            'div',
+            { class: 'aspect-[16/10] overflow-hidden bg-surface' },
+            c.cover_image
+              ? createEl('img', { src: c.cover_image, alt: '', loading: 'lazy', class: 'h-full w-full object-cover transition group-hover:scale-105' })
+              : ProductArt(c.icon, c.name, 'text-5xl sm:text-6xl'),
+          ),
           createEl('div', { class: 'flex items-center justify-between gap-2 p-3 sm:p-4' }, [
             createEl('span', { class: 'font-medium text-ink-900 group-hover:text-brand-700', text: c.name }),
             createEl('span', { class: 'text-xs tabular-nums text-ink-600', text: `${c.product_count} items` }),
@@ -168,7 +189,8 @@ export function render(container, ctx) {
     featuredSlot,
   ]);
 
-  container.append(hero(apiStatus), promises(), status, categoriesSection, featuredSection, requestSteps());
+  const heroSection = hero(apiStatus);
+  container.append(heroSection, promises(), status, categoriesSection, featuredSection, requestSteps());
 
   // The sections only appear when Django answers (the badge above explains
   // what is wrong when it does not).
@@ -186,6 +208,7 @@ export function render(container, ctx) {
     .then((products) => {
       if (!ctx.isCurrent() || !products.length) return;
       featuredSlot.replaceChildren(ProductGrid(products.slice(0, 8), { announce, columns: 'sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' }));
+      heroSection.showPhotos(products);
       featuredSection.hidden = false;
     })
     .catch(() => {});

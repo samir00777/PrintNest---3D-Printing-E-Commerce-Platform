@@ -120,7 +120,8 @@ export function ProductCard(product, { announce = () => {}, onWishlistChange } =
         'group flex flex-col overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg',
     },
     [
-      createEl('div', { class: 'relative aspect-[4/3] bg-surface' }, [
+      // overflow-hidden keeps the 4:3 box: a tall photo would stretch it otherwise.
+      createEl('div', { class: 'relative aspect-[4/3] overflow-hidden bg-surface' }, [
         // The picture links to the product page too. It is skipped by Tab (the name
         // below is the keyboard link) but still has a name for screen readers.
         createEl('a', { href: productUrl(product), tabindex: '-1', 'aria-label': product.name, class: `block h-full ${soldOut ? 'opacity-60 grayscale' : ''}` }, [
