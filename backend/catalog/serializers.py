@@ -1,5 +1,6 @@
 """Serializers for the catalog API."""
 
+from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from .models import Category, Product, WishlistItem
@@ -9,11 +10,21 @@ class CategorySerializer(serializers.ModelSerializer):
     """A shop category, with how many products in it are shown in the shop."""
 
     product_count = serializers.IntegerField(read_only=True, default=0)
+    cover_image = serializers.SerializerMethodField()
 
     class Meta:
         model = Category
-        fields = ["id", "name", "slug", "icon", "description", "position", "product_count"]
+        fields = ["id", "name", "slug", "icon", "description", "position", "product_count", "cover_image"]
         read_only_fields = ["id"]
+
+    def get_cover_image(self, category):
+        """Full address of the category's cover photo (set by the view), or None."""
+        name = getattr(category, "cover_image_name", None)
+        if not name:
+            return None
+        url = default_storage.url(name)
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
 
 
 class ProductSerializer(serializers.ModelSerializer):

@@ -137,6 +137,19 @@ class CategoryAndShopFilterTests(ApiTestCase):
         data = self.client.get(CATEGORIES).data
         self.assertEqual([(c["slug"], c["product_count"]) for c in data], [("toys", 2), ("laptop-stands", 1)])
 
+    def test_category_cover_photo_comes_from_a_shown_product(self):
+        """A shop product's photo (featured first, then by name); hidden products never; else None."""
+        Product.objects.filter(sku="T-3").update(image="products/hidden.jpg")  # hidden: never the cover
+        Product.objects.filter(sku="T-1").update(image="products/dragon.jpg")
+        Product.objects.filter(sku="T-2").update(image="products/boat.jpg")
+        covers = {c["slug"]: c["cover_image"] for c in self.client.get(CATEGORIES).data}
+        self.assertTrue(covers["toys"].endswith("/media/products/boat.jpg"), covers["toys"])
+        self.assertIsNone(covers["laptop-stands"])
+        # A featured product with a photo wins.
+        Product.objects.filter(sku="T-1").update(is_featured=True)
+        toys = self.client.get(CATEGORIES).data[0]
+        self.assertTrue(toys["cover_image"].endswith("/media/products/dragon.jpg"))
+
     def test_only_staff_can_change_categories(self):
         """Visitors get 401; staff can add one."""
         body = {"name": "Planters", "slug": "planters", "icon": "flower1"}

@@ -1,6 +1,6 @@
 """API views for the catalog: categories, products and the wishlist."""
 
-from django.db.models import BooleanField, Count, Exists, OuterRef, Q, Value
+from django.db.models import BooleanField, Count, Exists, OuterRef, Q, Subquery, Value
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
@@ -48,12 +48,21 @@ class CategoryViewSet(viewsets.ModelViewSet):
     permission_classes = [IsStaffOrReadOnly]
 
     def get_queryset(self):
-        """Categories with the number of products shown in the shop, in position order.
+        """Categories with the number of products shown in the shop and a cover photo.
 
-        order_by is needed: Django skips the model's default order in counting (GROUP BY) queries.
+        The cover is the photo of one of the category's shop products
+        (bestsellers first). order_by is needed: Django skips the model's
+        default order in counting (GROUP BY) queries.
         """
+        cover = (
+            Product.objects.filter(category=OuterRef("pk"), is_active=True)
+            .exclude(image="")
+            .order_by("-is_featured", "name")
+            .values("image")[:1]
+        )
         return Category.objects.annotate(
-            product_count=Count("products", filter=Q(products__is_active=True))
+            product_count=Count("products", filter=Q(products__is_active=True)),
+            cover_image_name=Subquery(cover),
         ).order_by("position", "name")
 
 
