@@ -1,16 +1,23 @@
-"""`python manage.py seed_demo` - fill the shop with demo categories, products and FAQ.
+"""`python manage.py seed_demo` - fill the shop with demo categories, products, photos and FAQ.
 
 Safe to run again: it only adds what is missing and never changes or
 deletes your own data (a product is matched by its SKU, a category by its
-slug). Some demo products have stock 0, so the shop shows "Sold out" items
-too. It does not create user accounts (use `python manage.py createsuperuser`
-for a staff login).
+slug, and a photo is only added to a product that has none). Some demo
+products have stock 0, so the shop shows "Sold out" items too. It does not
+create user accounts (use `python manage.py createsuperuser` for a staff login).
 """
 
+from pathlib import Path
+
+from django.core.files import File
 from django.core.management.base import BaseCommand
 
 from catalog.models import Category, Product
 from content.models import Faq, StoreSettings
+
+# Real photos for the demo products: <SKU>.jpg, free stock photos.
+# Who took each photo and its licence are listed in CREDITS.md next to them.
+DEMO_PHOTOS = Path(__file__).resolve().parents[2] / "demo_photos"
 
 # (slug, name, Bootstrap icon, short description)
 DEMO_CATEGORIES = [
@@ -136,7 +143,7 @@ DEMO_FAQS = [
 class Command(BaseCommand):
     """Add demo categories, products, FAQ entries and the settings row if they are missing."""
 
-    help = "Add demo categories, products and FAQ entries (only the missing ones)."
+    help = "Add demo categories, products, product photos and FAQ entries (only the missing ones)."
 
     def handle(self, *args, **options):
         """Create what is missing and say how many were added."""
@@ -156,10 +163,12 @@ class Command(BaseCommand):
             new_categories += created
 
         new_products = 0
+        new_photos = 0
         for data in DEMO_PRODUCTS:
             fields = {**data, "category": categories[data["category"]]}
-            _product, created = Product.objects.get_or_create(sku=fields.pop("sku"), defaults=fields)
+            product, created = Product.objects.get_or_create(sku=fields.pop("sku"), defaults=fields)
             new_products += created
+            new_photos += self.add_photo(product)
 
         new_faqs = 0
         for position, (question, answer) in enumerate(DEMO_FAQS, start=1):
@@ -170,6 +179,23 @@ class Command(BaseCommand):
 
         self.stdout.write(
             self.style.SUCCESS(
-                f"Added {new_categories} categories, {new_products} products and {new_faqs} FAQ entries."
+                f"Added {new_categories} categories, {new_products} products, "
+                f"{new_photos} photos and {new_faqs} FAQ entries."
             )
         )
+
+    @staticmethod
+    def add_photo(product):
+        """Give a product its demo photo if it has no photo yet.
+
+        Returns:
+            1 if a photo was added, else 0 (it already had one, or there is
+            no demo photo for this SKU).
+        """
+        photo = DEMO_PHOTOS / f"{product.sku}.jpg"
+        if product.image or not photo.exists():
+            return 0
+        with photo.open("rb") as file:
+            # The model gives the stored file a random name (product_image_path).
+            product.image.save(photo.name, File(file), save=True)
+        return 1

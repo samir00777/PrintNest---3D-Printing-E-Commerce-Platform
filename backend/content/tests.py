@@ -1,5 +1,10 @@
 """Tests for the content API: store settings and FAQ."""
 
+import shutil
+import tempfile
+
+from django.test import override_settings
+
 from config.test_utils import ApiTestCase, client_for, make_user
 
 from .models import Faq, StoreSettings
@@ -91,8 +96,19 @@ class FaqTests(ApiTestCase):
         self.assertIn("answer", response.data)
 
 
+# seed_demo copies photos into MEDIA_ROOT: use a throw-away folder in tests.
+SEED_MEDIA = tempfile.mkdtemp(prefix="printnest-seed-media-")
+
+
+@override_settings(MEDIA_ROOT=SEED_MEDIA)
 class SeedDemoTests(ApiTestCase):
     """python manage.py seed_demo."""
+
+    @classmethod
+    def tearDownClass(cls):
+        """Delete the copied photos."""
+        super().tearDownClass()
+        shutil.rmtree(SEED_MEDIA, ignore_errors=True)
 
     def test_seed_adds_demo_data_once(self):
         """Running it twice doesn't make duplicates or touch edited data."""
@@ -111,7 +127,7 @@ class SeedDemoTests(ApiTestCase):
         Product.objects.filter(sku="PN-TY-004").update(price="1.00")
         out = StringIO()
         call_command("seed_demo", stdout=out)
-        self.assertIn("Added 0 categories, 0 products and 0 FAQ entries", out.getvalue())
+        self.assertIn("Added 0 categories, 0 products, 0 photos and 0 FAQ entries", out.getvalue())
         self.assertEqual(Category.objects.count(), 8)
         self.assertEqual(Product.objects.count(), 28)
         self.assertEqual(str(Product.objects.get(sku="PN-TY-004").price), "1.00")
@@ -121,3 +137,33 @@ class SeedDemoTests(ApiTestCase):
         self.assertGreaterEqual(Product.objects.filter(stock=0).count(), 5)
         self.assertGreaterEqual(Product.objects.filter(is_featured=True).count(), 4)
         self.assertEqual(len(self.client.get(FAQS).data), 7)
+
+    def test_seed_adds_photos_but_keeps_staff_photos(self):
+        """Products get their demo photo; a photo staff uploaded is never replaced."""
+        from io import StringIO
+        from pathlib import Path
+
+        from django.core.files.base import ContentFile
+        from django.core.management import call_command
+
+        from catalog.models import Product
+        from content.management.commands.seed_demo import DEMO_PHOTOS
+
+        demo_skus = sorted(path.stem for path in DEMO_PHOTOS.glob("*.jpg"))
+        self.assertGreaterEqual(len(demo_skus), 1)
+        # Staff already gave the first one their own photo.
+        call_command("seed_demo", stdout=StringIO())
+        staff_product = Product.objects.get(sku=demo_skus[0])
+        staff_product.image.save("own.png", ContentFile(b"\x89PNG\r\n\x1a\nstaff"), save=True)
+
+        out = StringIO()
+        call_command("seed_demo", stdout=out)
+        self.assertIn("0 photos", out.getvalue())
+        with_photo = Product.objects.exclude(image="")
+        self.assertEqual(sorted(with_photo.values_list("sku", flat=True)), demo_skus)
+        staff_product.refresh_from_db()
+        self.assertEqual(Path(staff_product.image.path).read_bytes(), b"\x89PNG\r\n\x1a\nstaff")
+        # The demo photos are real JPEG files, small enough for the 2 MB upload rule.
+        for path in DEMO_PHOTOS.glob("*.jpg"):
+            self.assertEqual(path.read_bytes()[:3], b"\xff\xd8\xff", path.name)
+            self.assertLess(path.stat().st_size, 2 * 1024 * 1024, path.name)

@@ -57,7 +57,7 @@ copy .env.example .env
 .venv\Scripts\python backend\manage.py migrate
 # A staff account for the admin pages (asks for email, username, password):
 .venv\Scripts\python backend\manage.py createsuperuser
-# Fill the shop: 8 categories, 28 products (some sold out) and FAQ. Without it the shop is empty (safe to run again):
+# Fill the shop: 8 categories, 28 products (some sold out) with photos, and FAQ. Without it the shop is empty (safe to run again):
 .venv\Scripts\python backend\manage.py seed_demo
 
 cd web\frontend
@@ -114,7 +114,7 @@ them in the browser to read the data. "Staff" means a user with `is_staff`.
 | `POST auth/register/`, `auth/login/` | anyone | Create an account / log in with email + password. Answer: `access` + `refresh` tokens and the user. |
 | `POST auth/refresh/`, `auth/logout/` | anyone with a token | New access token (the old refresh token is blocked) / log out. |
 | `GET, PATCH auth/me/` | logged in | Your profile (only the name can change). |
-| `GET catalog/categories/` | anyone | Shop categories with how many products each has (staff can add, edit, delete). |
+| `GET catalog/categories/` | anyone | Shop categories with how many products each has and a cover photo (staff can add, edit, delete). |
 | `GET catalog/products/` | anyone | Products in the shop; `?search=`, `?category=<slug>`, `?material=`, `?in_stock=1` (or `0` = sold out), `?featured=1`, `?sort=name\|price\|-price\|newest`. Staff also see hidden ones. |
 | `POST, PATCH, DELETE catalog/products/<id>/` | staff | Add, edit, delete products. |
 | `POST, DELETE catalog/products/<id>/image/` | staff | Upload (JPG/PNG/WebP, max 2 MB, checked by Django) or remove the product photo. |
@@ -134,6 +134,11 @@ them in the browser to read the data. "Staff" means a user with `is_staff`.
 Product photos are saved in `backend/media/` (not in git). In development
 Django serves them at http://127.0.0.1:8000/media/. Products without a photo
 show their category icon.
+
+`seed_demo` gives 26 demo products a real photo from
+`backend/content/demo_photos/` (free stock photos, credits in `CREDITS.md`
+there). It only adds a photo to a product that has none, so photos staff
+upload are never replaced.
 
 Login tokens: the access token lasts 30 minutes and the frontend renews it
 with the refresh token (7 days) by itself. Logging out blocks the refresh
