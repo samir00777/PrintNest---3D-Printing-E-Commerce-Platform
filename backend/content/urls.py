@@ -9,6 +9,7 @@ app_name = "content"
 
 router = SimpleRouter()
 router.register("faqs", views.FaqViewSet, basename="faq")
+router.register("pages", views.PageViewSet, basename="page")
 
 urlpatterns = [
     path("settings/", views.StoreSettingsView.as_view(), name="settings"),

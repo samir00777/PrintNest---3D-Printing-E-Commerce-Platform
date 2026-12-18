@@ -1,13 +1,14 @@
 """Tests for the content API: store settings and FAQ."""
 
 import shutil
+from io import StringIO
 import tempfile
 
 from django.test import override_settings
 
 from config.test_utils import ApiTestCase, client_for, make_user
 
-from .models import Faq, StoreSettings
+from .models import Faq, Page, StoreSettings
 
 SETTINGS = "/api/content/settings/"
 FAQS = "/api/content/faqs/"
@@ -127,7 +128,7 @@ class SeedDemoTests(ApiTestCase):
         Product.objects.filter(sku="PN-TY-004").update(price="1.00")
         out = StringIO()
         call_command("seed_demo", stdout=out)
-        self.assertIn("Added 0 categories, 0 products, 0 photos and 0 FAQ entries", out.getvalue())
+        self.assertIn("Added 0 categories, 0 products, 0 photos, 0 FAQ entries and 0 pages", out.getvalue())
         self.assertEqual(Category.objects.count(), 8)
         self.assertEqual(Product.objects.count(), 28)
         self.assertEqual(str(Product.objects.get(sku="PN-TY-004").price), "1.00")
@@ -167,3 +168,43 @@ class SeedDemoTests(ApiTestCase):
         for path in DEMO_PHOTOS.glob("*.jpg"):
             self.assertEqual(path.read_bytes()[:3], b"\xff\xd8\xff", path.name)
             self.assertLess(path.stat().st_size, 2 * 1024 * 1024, path.name)
+
+
+@override_settings(MEDIA_ROOT=SEED_MEDIA)
+class PageTests(ApiTestCase):
+    """Policy pages: visitors read published ones, only staff edit."""
+
+    def setUp(self):
+        """The starter pages, one of them hidden."""
+        super().setUp()
+        from django.core.management import call_command
+
+        self.customer = client_for(make_user("ana@example.com"))
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+        call_command("seed_demo", stdout=StringIO())
+        Page.objects.filter(slug="terms").update(is_published=False)
+
+    def test_visitors_get_links_and_published_pages(self):
+        """The list is links only; a hidden page is a 404."""
+        links = self.client.get("/api/content/pages/").data
+        self.assertEqual([link["slug"] for link in links], ["shipping", "returns", "privacy"])
+        self.assertNotIn("body", links[0])
+        self.assertIn("Delivery is free", self.client.get("/api/content/pages/shipping/").data["body"])
+        self.assertEqual(self.client.get("/api/content/pages/terms/").status_code, 404)
+
+    def test_only_staff_edit(self):
+        """Customers get 403; staff change the text; the link name stays."""
+        body = {"title": "Delivery", "body": "## New\nText", "slug": "hacked"}
+        self.assertEqual(self.customer.patch("/api/content/pages/shipping/", body, format="json").status_code, 403)
+        done = self.staff.patch("/api/content/pages/shipping/", body, format="json")
+        self.assertEqual((done.status_code, done.data["title"], done.data["slug"]), (200, "Delivery", "shipping"))
+        self.assertEqual(self.staff.post("/api/content/pages/", body, format="json").status_code, 405)
+        self.assertEqual(len(self.staff.get("/api/content/pages/").data), 4)
+
+    def test_seed_keeps_edited_pages(self):
+        """Running seed_demo again does not overwrite what staff wrote."""
+        from django.core.management import call_command
+
+        Page.objects.filter(slug="privacy").update(body="Our own text")
+        call_command("seed_demo", stdout=StringIO())
+        self.assertEqual(Page.objects.get(slug="privacy").body, "Our own text")

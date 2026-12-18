@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import Faq, StoreSettings
+from .models import Faq, Page, StoreSettings
 
 
 @admin.register(StoreSettings)
@@ -28,3 +28,12 @@ class FaqAdmin(admin.ModelAdmin):
     list_editable = ("position", "is_published")
     list_filter = ("is_published",)
     search_fields = ("question", "answer")
+
+
+@admin.register(Page)
+class PageAdmin(admin.ModelAdmin):
+    """Policy pages (Privacy, Returns, ...)."""
+
+    list_display = ("title", "slug", "position", "is_published", "updated_at")
+    list_editable = ("position", "is_published")
+    prepopulated_fields = {"slug": ("title",)}

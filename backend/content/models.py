@@ -49,3 +49,26 @@ class Faq(models.Model):
     def __str__(self):
         """The question, for the admin list."""
         return self.question
+
+
+class Page(models.Model):
+    """A text page of the website, e.g. Privacy or Returns. Staff edit the text.
+
+    The body is plain text: a blank line starts a new paragraph, a line
+    starting with "## " is a heading and a line starting with "- " is a
+    list item. No HTML, so nothing typed here can break the page.
+    """
+
+    slug = models.SlugField(max_length=40, unique=True, help_text="Part of the link, e.g. privacy.")
+    title = models.CharField(max_length=80)
+    body = models.TextField(max_length=20000)
+    position = models.PositiveIntegerField(default=0, help_text="Order of the footer links.")
+    is_published = models.BooleanField(default=True, help_text="Untick to hide it from the website.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["position", "title"]
+
+    def __str__(self):
+        """The page title."""
+        return self.title

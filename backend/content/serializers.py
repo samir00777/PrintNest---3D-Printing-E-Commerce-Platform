@@ -2,7 +2,7 @@
 
 from rest_framework import serializers
 
-from .models import Faq, StoreSettings
+from .models import Faq, Page, StoreSettings
 
 
 class StoreSettingsSerializer(serializers.ModelSerializer):
@@ -28,3 +28,27 @@ class FaqSerializer(serializers.ModelSerializer):
         model = Faq
         fields = ["id", "question", "answer", "position", "is_published", "updated_at"]
         read_only_fields = ["id", "updated_at"]
+
+
+class PageSerializer(serializers.ModelSerializer):
+    """A text page (Privacy, Returns, ...). The link name can't be changed."""
+
+    class Meta:
+        model = Page
+        fields = ["slug", "title", "body", "position", "is_published", "updated_at"]
+        read_only_fields = ["slug", "updated_at"]
+
+    def validate_title(self, value):
+        """A title can't be empty."""
+        title = value.strip()
+        if not title:
+            raise serializers.ValidationError("Give the page a title.")
+        return title
+
+
+class PageLinkSerializer(serializers.ModelSerializer):
+    """Just enough for a footer link."""
+
+    class Meta:
+        model = Page
+        fields = ["slug", "title"]

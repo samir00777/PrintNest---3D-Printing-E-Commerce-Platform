@@ -13,7 +13,8 @@ from django.core.files import File
 from django.core.management.base import BaseCommand
 
 from catalog.models import Category, Product
-from content.models import Faq, StoreSettings
+from content.legal_pages import PAGES
+from content.models import Faq, Page, StoreSettings
 from orders.models import Coupon, CouponKind
 
 # Real photos for the demo products: <SKU>.jpg, free stock photos.
@@ -190,10 +191,16 @@ class Command(BaseCommand):
             )
             new_faqs += created
 
+        # Policy pages with starter text; a page staff already edited is kept.
+        new_pages = 0
+        for page in PAGES:
+            _page, created = Page.objects.get_or_create(slug=page["slug"], defaults=page)
+            new_pages += created
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Added {new_categories} categories, {new_products} products, "
-                f"{new_photos} photos and {new_faqs} FAQ entries."
+                f"{new_photos} photos, {new_faqs} FAQ entries and {new_pages} pages."
             )
         )
 
