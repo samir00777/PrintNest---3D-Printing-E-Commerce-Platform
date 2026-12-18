@@ -48,6 +48,10 @@ function orderCard(order, notice, reload) {
     createEl('div', { class: 'mt-3 flex flex-wrap items-center justify-between gap-2' }, [
       Number(order.discount) > 0 ? createEl('p', { class: 'text-sm text-success', text: `Coupon ${order.coupon_code}: - ${formatPrice(order.discount)}` }) : null,
       createEl('p', { class: 'font-semibold', text: `Total ${formatPrice(order.total)}` }),
+      createEl('a', { href: `#/invoice?id=${order.id}`, class: `${LINK} inline-flex min-h-11 items-center gap-1 text-sm`, 'aria-label': `Invoice for order ${order.number}` }, [
+        createEl('i', { class: 'bi bi-receipt', 'aria-hidden': 'true' }),
+        'Invoice',
+      ]),
       cancel,
     ]),
   ]);

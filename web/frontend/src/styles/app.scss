@@ -27,3 +27,23 @@
     filter: drop-shadow(0 6px 10px rgb(15 23 42 / 0.15));
   }
 }
+
+// Printing an invoice: only the invoice sheet goes on paper (no header,
+// footer, buttons or shadows).
+@media print {
+  body > #app > header,
+  body > #app > footer,
+  .pn-no-print,
+  a[href="#main"] {
+    display: none !important;
+  }
+
+  body {
+    background: white;
+  }
+
+  .pn-invoice {
+    box-shadow: none;
+    padding: 0;
+  }
+}

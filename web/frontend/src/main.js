@@ -36,6 +36,7 @@ import { withAccountNav } from './user-panel/common/account-nav.js';
 import { authGuard, loginPathFor } from './user-panel/common/auth-guard.js';
 import { render as renderAccount } from './user-panel/customer-account/index.js';
 import { render as renderMyOrders } from './user-panel/order-management/index.js';
+import { render as renderInvoice } from './user-panel/order-management/invoice.js';
 import { render as renderMyReviews } from './user-panel/reviews/index.js';
 import { render as renderWishlist } from './user-panel/wishlist/index.js';
 
@@ -81,6 +82,8 @@ const routes = {
   '/forgot-password': { title: 'Forgot password', render: renderForgot },
   '/reset-password': { title: 'Choose a new password', render: renderReset },
   '/orders': { title: 'My orders', render: withAccountNav(renderMyOrders), meta: customer },
+  // Customers see their own invoices; staff (also logged in) can open any.
+  '/invoice': { title: 'Invoice', render: renderInvoice, meta: customer },
   '/wishlist': { title: 'My wishlist', render: withAccountNav(renderWishlist), meta: customer },
   '/reviews': { title: 'My reviews', render: withAccountNav(renderMyReviews), meta: customer },
   '/account': { title: 'My account', render: withAccountNav(renderAccount), meta: customer },
