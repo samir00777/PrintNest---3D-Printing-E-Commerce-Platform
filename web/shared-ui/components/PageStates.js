@@ -4,18 +4,23 @@ import { Button } from './Button.js';
 import { EmptyState } from './EmptyState.js';
 
 /**
- * A "Loading…" line with a spinner, announced to screen readers.
+ * A "Loading…" box: shimmering placeholder bars and a spinner line,
+ * announced to screen readers.
  *
  * @param {string} [text='Loading…']
  * @returns {HTMLDivElement}
  */
 export function Loading(text = 'Loading…') {
-  return createEl('div', { role: 'status', class: 'flex items-center justify-center gap-3 py-10 text-ink-600' }, [
-    createEl('span', {
-      class: 'size-5 animate-spin rounded-full border-2 border-brand-500 border-r-transparent',
-      'aria-hidden': 'true',
-    }),
-    text,
+  const bar = (width) => createEl('div', { class: `pn-skeleton h-4 ${width}` });
+  return createEl('div', { role: 'status', class: 'py-6' }, [
+    createEl('div', { class: 'mx-auto flex max-w-md flex-col gap-3', 'aria-hidden': 'true' }, [bar('w-3/4'), bar('w-full'), bar('w-5/6')]),
+    createEl('p', { class: 'mt-5 flex items-center justify-center gap-3 text-sm text-ink-600' }, [
+      createEl('span', {
+        class: 'size-4 animate-spin rounded-full border-2 border-brand-500 border-r-transparent motion-reduce:animate-none',
+        'aria-hidden': 'true',
+      }),
+      text,
+    ]),
   ]);
 }
 
