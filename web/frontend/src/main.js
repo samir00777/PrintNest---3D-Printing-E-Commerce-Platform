@@ -45,6 +45,7 @@ import { adminGuard, loginPathFor as adminLoginPathFor } from './web-admin/commo
 import { createLayout as createAdminLayout } from './web-admin/common/layout.js';
 import { renderNotFound as renderAdminNotFound } from './web-admin/common/not-found.js';
 import { render as renderContent } from './web-admin/content-and-faq/index.js';
+import { render as renderCoupons } from './web-admin/coupons/index.js';
 import { render as renderCustomRequests } from './web-admin/custom-requests/index.js';
 import { render as renderDashboard } from './web-admin/dashboard-and-reports/index.js';
 import { render as renderAdminOrders } from './web-admin/order-management/index.js';
@@ -90,6 +91,7 @@ const routes = {
   '/admin/orders': { title: 'Orders', render: renderAdminOrders, meta: staff },
   '/admin/custom-requests': { title: 'Custom requests', render: renderCustomRequests, meta: staff },
   '/admin/reviews': { title: 'Reviews', render: renderAdminReviews, meta: staff },
+  '/admin/coupons': { title: 'Coupons', render: renderCoupons, meta: staff },
   '/admin/content': { title: 'Content & FAQ', render: renderContent, meta: staff },
   '/admin/settings': { title: 'Store settings', render: renderSettings, meta: staff },
   '/admin/ai-assistant': { title: 'AI assistant', render: renderAiAssistant, meta: staff },

@@ -37,6 +37,7 @@ function orderBody(order) {
     createEl('ul', { class: 'border-t border-line pt-3 text-sm text-ink-900' }, order.items.map((item) =>
       createEl('li', { text: `${item.quantity} × ${item.product_name} (${item.sku}) · ${formatPrice(item.line_total)}` }),
     )),
+    Number(order.discount) > 0 ? createEl('p', { class: 'text-sm text-success', text: `Coupon ${order.coupon_code}: - ${formatPrice(order.discount)}` }) : null,
     createEl('p', { class: 'font-semibold text-ink-900', text: `Total ${formatPrice(order.total)}` }),
     order.next_statuses.length === 0 && createEl('p', { class: 'text-sm', text: 'This order is finished; its status can no longer change.' }),
   ]);
