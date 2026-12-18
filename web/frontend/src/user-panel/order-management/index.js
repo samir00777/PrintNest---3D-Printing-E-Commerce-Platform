@@ -35,7 +35,7 @@ function orderCard(order, notice, reload) {
       if (sure) runAction(cancel, notice, async () => { await api.post(`/orders/${order.id}/cancel/`); reload(); });
     });
   }
-  return createEl('article', { class: CARD, 'aria-label': `Order ${order.number}` }, [
+  return createEl('article', { class: `pn-reveal ${CARD}`, 'aria-label': `Order ${order.number}` }, [
     createEl('div', { class: 'flex flex-wrap items-center justify-between gap-2' }, [
       createEl('p', { class: 'font-mono font-semibold', text: order.number }),
       StatusPill(order.status, order.status_label),

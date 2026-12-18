@@ -5,6 +5,7 @@ import { register } from '@shared/utils/auth.js';
 import { createEl } from '@shared/utils/dom.js';
 import { safeNextRoute } from '@shared/utils/redirect.js';
 import { DEFAULT_AFTER_LOGIN } from '../common/auth-guard.js';
+import { LoginArt } from './login-art.js';
 
 /**
  * Draw the Create an account page.
@@ -40,17 +41,20 @@ export function render(container, ctx) {
   });
 
   container.append(
-    createEl('div', { class: 'mx-auto max-w-md' }, [
-      createEl('h1', { class: 'text-3xl', text: 'Create an account' }),
-      createEl('p', { class: 'mb-6 mt-2 text-ink-600', text: 'Order prints, follow custom requests and see your history.' }),
-      createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, form),
-      createEl('p', { class: 'mt-4 text-sm text-ink-600' }, [
-        'Already have an account? ',
-        createEl('a', {
-          href: `#/login?next=${encodeURIComponent(next)}`,
-          class: 'font-medium text-accent-700 underline underline-offset-4',
-          text: 'Log in',
-        }),
+    createEl('div', { class: 'mx-auto grid max-w-5xl items-stretch gap-10 lg:grid-cols-2' }, [
+      LoginArt(),
+      createEl('div', { class: 'mx-auto w-full max-w-md lg:py-6' }, [
+        createEl('h1', { class: 'text-3xl', text: 'Create an account' }),
+        createEl('p', { class: 'mb-6 mt-2 text-ink-600', text: 'Order prints, follow custom requests and see your history.' }),
+        createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, form),
+        createEl('p', { class: 'mt-4 text-sm text-ink-600' }, [
+          'Already have an account? ',
+          createEl('a', {
+            href: `#/login?next=${encodeURIComponent(next)}`,
+            class: 'font-medium text-accent-700 underline underline-offset-4',
+            text: 'Log in',
+          }),
+        ]),
       ]),
     ]),
   );
