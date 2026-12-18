@@ -39,6 +39,10 @@ function orderBody(order) {
     )),
     Number(order.discount) > 0 ? createEl('p', { class: 'text-sm text-success', text: `Coupon ${order.coupon_code}: - ${formatPrice(order.discount)}` }) : null,
     createEl('p', { class: 'font-semibold text-ink-900', text: `Total ${formatPrice(order.total)}` }),
+    createEl('a', { href: `#/invoice?id=${order.id}`, target: '_blank', rel: 'noopener', class: 'inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-700 underline underline-offset-4' }, [
+      createEl('i', { class: 'bi bi-printer', 'aria-hidden': 'true' }),
+      'Print invoice (opens in a new tab)',
+    ]),
     order.next_statuses.length === 0 && createEl('p', { class: 'text-sm', text: 'This order is finished; its status can no longer change.' }),
   ]);
 }
