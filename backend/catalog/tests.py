@@ -274,3 +274,86 @@ class WishlistTests(ApiTestCase):
         self.ana.post(WISHLIST, {"product": self.dragon.pk}, format="json")
         Product.objects.filter(pk=self.dragon.pk).update(is_active=False)
         self.assertEqual(self.ana.get(WISHLIST).data, [])
+
+
+REVIEWS = "/api/catalog/reviews/"
+
+
+def deliver(user, product, status="delivered"):
+    """Give the user an order with this product in the given status."""
+    from orders.models import Order, OrderItem
+
+    order = Order.objects.create(
+        user=user, status=status, full_name="Ana K", email=user.email, phone="9876543210",
+        address="1 MG Road", city="Pune", postcode="411001", total=product.price,
+    )
+    OrderItem.objects.create(order=order, product=product, product_name=product.name, sku=product.sku,
+                             unit_price=product.price, quantity=1)
+    return order
+
+
+class ReviewTests(ApiTestCase):
+    """Customers review products they received; staff can hide reviews."""
+
+    def setUp(self):
+        """A product, a customer who received it, one who did not, and staff."""
+        super().setUp()
+        self.vase = Product.objects.create(name="Vase", sku="V-1", price="10", stock=5)
+        self.ana = make_user("ana@example.com", first_name="Ana", last_name="Kumar")
+        self.raj = make_user("raj@example.com", first_name="Raj")
+        deliver(self.ana, self.vase)
+        self.ana_client = client_for(self.ana)
+        self.raj_client = client_for(self.raj)
+        self.staff = client_for(make_user("boss@example.com", staff=True))
+
+    def write(self, client, rating=5, **extra):
+        """POST a review of the vase."""
+        return client.post(REVIEWS, {"product": self.vase.pk, "rating": rating, "title": " Great ", "text": "Lovely.", **extra}, format="json")
+
+    def test_only_after_delivery_and_only_once(self):
+        """Raj never got it (400), an undelivered order doesn't count, Ana can review once."""
+        self.assertEqual(self.write(self.raj_client).status_code, 400)
+        deliver(self.raj, self.vase, status="shipped")
+        self.assertEqual(self.write(self.raj_client).status_code, 400)
+        self.assertEqual(self.client.post(REVIEWS, {}, format="json").status_code, 401)
+
+        self.assertEqual(self.ana_client.get(f"{REVIEWS}to-write/").data[0]["id"], self.vase.pk)
+        first = self.write(self.ana_client)
+        self.assertEqual(first.status_code, 201)
+        self.assertEqual(first.data["title"], "Great")
+        self.assertEqual(first.data["author"], "Ana K.")
+        self.assertEqual(self.write(self.ana_client, rating=1).status_code, 400)
+        self.assertEqual(self.ana_client.get(f"{REVIEWS}to-write/").data, [])
+
+    def test_rating_must_be_1_to_5(self):
+        """0 and 6 stars are refused."""
+        self.assertIn("rating", self.write(self.ana_client, rating=0).data)
+        self.assertIn("rating", self.write(self.ana_client, rating=6).data)
+
+    def test_product_shows_rating_and_public_reviews(self):
+        """The product gets an average and count; anyone can read the reviews, never the email."""
+        self.write(self.ana_client, rating=4)
+        product = self.client.get(detail(self.vase)).data
+        self.assertEqual((product["rating_average"], product["review_count"]), (4.0, 1))
+        data = self.client.get(f"{detail(self.vase)}reviews/").data
+        self.assertEqual([r["author"] for r in data["reviews"]], ["Ana K."])
+        self.assertNotIn("ana@example.com", str(data))
+        self.assertIs(data["can_review"], False)
+        self.assertEqual((data["rating_average"], data["review_count"]), (4.0, 1))
+
+    def test_author_edits_staff_hides(self):
+        """Ana edits her words; staff can only hide it; a hidden review leaves the shop and the average."""
+        review_id = self.write(self.ana_client, rating=5).data["id"]
+        edited = self.ana_client.patch(f"{REVIEWS}{review_id}/", {"rating": 3, "text": "OK"}, format="json")
+        self.assertEqual((edited.data["rating"], edited.data["text"]), (3, "OK"))
+        # Raj can't see or change Ana's review.
+        self.assertEqual(self.raj_client.patch(f"{REVIEWS}{review_id}/", {"rating": 1}, format="json").status_code, 404)
+        # Staff hide it; their "text" change is ignored.
+        self.staff.patch(f"{REVIEWS}{review_id}/", {"is_visible": False, "text": "changed by staff"}, format="json")
+        self.assertEqual(self.staff.get(f"{REVIEWS}?visible=0").data[0]["text"], "OK")
+        self.assertEqual(self.client.get(f"{detail(self.vase)}reviews/").data["reviews"], [])
+        self.assertIsNone(self.client.get(detail(self.vase)).data["rating_average"])
+        # Ana can't un-hide it herself, but can delete it.
+        self.ana_client.patch(f"{REVIEWS}{review_id}/", {"is_visible": True}, format="json")
+        self.assertEqual(self.staff.get(f"{REVIEWS}?visible=0").data[0]["id"], review_id)
+        self.assertEqual(self.ana_client.delete(f"{REVIEWS}{review_id}/").status_code, 204)

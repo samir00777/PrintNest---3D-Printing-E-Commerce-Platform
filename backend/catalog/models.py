@@ -1,10 +1,10 @@
-"""Database models for the catalog: categories, products and wishlists."""
+"""Database models for the catalog: categories, products, wishlists and reviews."""
 
 import uuid
 from pathlib import Path
 
 from django.conf import settings
-from django.core.validators import FileExtensionValidator, MinValueValidator, RegexValidator
+from django.core.validators import FileExtensionValidator, MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 
 from .validators import validate_product_image
@@ -110,3 +110,30 @@ class WishlistItem(models.Model):
     def __str__(self):
         """e.g. "ana@example.com -> Flexi dragon"."""
         return f"{self.user} -> {self.product.name}"
+
+
+class Review(models.Model):
+    """A customer's star rating and comment on a product they received.
+
+    Who may write one is decided in services.can_review (only after delivery).
+    """
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="reviews")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reviews")
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    title = models.CharField(max_length=80, blank=True)
+    text = models.TextField(max_length=1000, blank=True)
+    is_visible = models.BooleanField(default=True, help_text="Untick to hide it from the shop.")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # One review per customer and product (they can edit it).
+            models.UniqueConstraint(fields=["user", "product"], name="unique_review_per_user"),
+        ]
+
+    def __str__(self):
+        """e.g. "5 stars: Flexi dragon (ana@example.com)"."""
+        return f"{self.rating} stars: {self.product.name} ({self.user})"

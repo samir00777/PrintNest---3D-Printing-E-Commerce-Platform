@@ -10,6 +10,7 @@ app_name = "catalog"
 router = SimpleRouter()
 router.register("products", views.ProductViewSet, basename="product")
 router.register("categories", views.CategoryViewSet, basename="category")
+router.register("reviews", views.ReviewViewSet, basename="review")
 
 urlpatterns = [
     path("wishlist/", views.WishlistView.as_view(), name="wishlist"),

@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import Category, Product, WishlistItem
+from .models import Category, Product, Review, WishlistItem
 
 
 @admin.register(Category)
@@ -31,3 +31,13 @@ class WishlistItemAdmin(admin.ModelAdmin):
     list_display = ("user", "product", "added_at")
     search_fields = ("user__email", "product__name")
     readonly_fields = ("user", "product", "added_at")
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    """Product reviews; untick "visible" to hide one from the shop."""
+
+    list_display = ("product", "user", "rating", "title", "is_visible", "created_at")
+    list_editable = ("is_visible",)
+    list_filter = ("rating", "is_visible")
+    search_fields = ("product__name", "user__email", "title", "text")

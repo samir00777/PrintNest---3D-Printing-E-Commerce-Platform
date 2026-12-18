@@ -1,7 +1,7 @@
-"""API views for the catalog: categories, products and the wishlist."""
+"""API views for the catalog: categories, products, the wishlist and reviews."""
 
-from django.db.models import BooleanField, Count, Exists, OuterRef, Q, Subquery, Value
-from rest_framework import permissions, status, viewsets
+from django.db.models import Avg, BooleanField, Count, Exists, OuterRef, Q, Subquery, Value
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -9,11 +9,15 @@ from rest_framework.views import APIView
 
 from config.permissions import IsStaffOrReadOnly, is_staff
 
-from .models import Category, Material, Product, WishlistItem
+from .models import Category, Material, Product, Review, WishlistItem
+from .services import can_review, products_to_review
 from .serializers import (
     CategorySerializer,
     ProductImageSerializer,
     ProductSerializer,
+    ReviewSerializer,
+    ReviewUpdateSerializer,
+    ReviewVisibilitySerializer,
     WishlistAddSerializer,
     WishlistItemSerializer,
 )
@@ -106,12 +110,33 @@ class ProductViewSet(viewsets.ModelViewSet):
             products = products.filter(is_featured=True)
 
         products = products.order_by(*SORT_ORDERS.get(params.get("sort"), SORT_ORDERS["name"]))
+        # Star rating from the reviews the shop shows.
+        visible = Q(reviews__is_visible=True)
+        products = products.annotate(
+            rating_average=Avg("reviews__rating", filter=visible),
+            review_count=Count("reviews", filter=visible),
+        )
         return with_wishlist_flag(products, self.request.user)
 
     def perform_destroy(self, product):
         """Delete the photo file too, not only the database row."""
         product.image.delete(save=False)
         product.delete()
+
+    @action(detail=True, methods=["get"], url_path="reviews", permission_classes=[permissions.AllowAny])
+    def reviews(self, request, pk=None):
+        """Everyone: the product's visible reviews, and whether this user may write one."""
+        product = self.get_object()
+        reviews = product.reviews.filter(is_visible=True).select_related("user", "product")
+        summary = reviews.aggregate(average=Avg("rating"), count=Count("id"))
+        return Response(
+            {
+                "rating_average": round(float(summary["average"]), 1) if summary["average"] is not None else None,
+                "review_count": summary["count"],
+                "reviews": ReviewSerializer(reviews, many=True, context={"request": request}).data,
+                "can_review": can_review(request.user, product),
+            }
+        )
 
     @action(detail=True, methods=["post", "delete"], url_path="image", parser_classes=[MultiPartParser])
     def image(self, request, pk=None):
@@ -162,3 +187,56 @@ class WishlistItemView(APIView):
         """Remove it (no error if it was not saved)."""
         WishlistItem.objects.filter(user=request.user, product_id=product_id).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReviewViewSet(viewsets.ModelViewSet):
+    """/api/catalog/reviews/ - customers: their own reviews; staff: all of them.
+
+    Customers write a review after the product was delivered to them and may
+    edit or delete it. Staff can hide or show any review (?visible=0 lists the
+    hidden ones) but can't change the words.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    http_method_names = ["get", "post", "patch", "delete"]
+
+    def get_queryset(self):
+        """Staff see every review, customers only their own."""
+        reviews = Review.objects.select_related("user", "product")
+        if not is_staff(self.request.user):
+            return reviews.filter(user=self.request.user)
+        visible = self.request.query_params.get("visible")
+        if visible in ("0", "1"):
+            reviews = reviews.filter(is_visible=visible == "1")
+        return reviews
+
+    def get_serializer_class(self):
+        """Staff editing someone else's review may only hide or show it."""
+        if self.action == "partial_update":
+            if self.get_object().user_id != self.request.user.id:
+                return ReviewVisibilitySerializer
+            return ReviewUpdateSerializer
+        return ReviewSerializer
+
+    def perform_create(self, serializer):
+        """Only for a product the customer received and has not reviewed yet."""
+        product = serializer.validated_data["product"]
+        if not can_review(self.request.user, product):
+            raise serializers.ValidationError(
+                {"product": "You can review a product once it has been delivered to you, and only once."}
+            )
+        serializer.save(user=self.request.user)
+
+    def update(self, request, *args, **kwargs):
+        """Answer with the full review after a change."""
+        super().update(request, *args, **kwargs)
+        return Response(ReviewSerializer(self.get_object(), context={"request": request}).data)
+
+    @action(detail=False, methods=["get"], url_path="to-write")
+    def to_write(self, request):
+        """Products the customer received but has not reviewed yet."""
+        products = with_wishlist_flag(
+            Product.objects.filter(pk__in=products_to_review(request.user)).select_related("category"),
+            request.user,
+        )
+        return Response(ProductSerializer(products, many=True, context={"request": request}).data)
