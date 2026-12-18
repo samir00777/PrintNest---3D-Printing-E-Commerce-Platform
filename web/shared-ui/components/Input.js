@@ -30,6 +30,7 @@ const FIELD_CLASSES =
  * @param {string} [options.step] - Step for "number" fields, e.g. "0.01" for prices.
  * @param {string} [options.inputmode] - Phone keyboard hint, e.g. "numeric".
  * @param {number} [options.maxlength] - Most characters the field accepts.
+ * @param {number} [options.rows=4] - Height of a "textarea", in lines.
  * @returns {HTMLDivElement} Wrapper element with extra methods:
  *   `setError(msg)`, `getValue()`, `setValue(value)` and the `input` property.
  */
@@ -49,6 +50,7 @@ export function Input({
   step,
   inputmode,
   maxlength,
+  rows = 4,
 } = {}) {
   idCounter += 1;
   const inputId = id || `field-${name || 'input'}-${idCounter}`;
@@ -70,7 +72,7 @@ export function Input({
       id: inputId,
       name,
       type: isTextarea || isSelect ? null : type,
-      rows: isTextarea ? 4 : null,
+      rows: isTextarea ? rows : null,
       placeholder: isSelect ? null : placeholder,
       required,
       autocomplete,
