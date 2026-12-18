@@ -29,40 +29,43 @@ Frontend areas (one app, hash routes):
 
 - Backend: Python 3.12+, Django 5.2 LTS, Django REST framework, Simple JWT (login tokens), SQLite (local)
 - Frontend: HTML, vanilla JavaScript (ES modules), Tailwind CSS v4, SCSS, Bootstrap Icons
-- Build tools: Node.js + npm with Vite (no Node server)
+- Build tools: Node.js + npm with Vite (no Node server). Node.js is installed **inside the project venv** by `nodeenv`.
 
 ## Project root files
 
 | File | What it is |
 |---|---|
-| `.venv/` | The one Python environment (Python 3.12) for the backend. Not in git. |
-| `requirements.txt` | Python packages for the backend. |
-| `.env.example` | Settings for BOTH servers. Copy it to `.env` (not in git). |
-| `run.py` | Starts both servers with one command. |
+| `.venv/` | The ONE environment for both servers: Python 3.12 + the backend packages + Node.js/npm for the frontend. Not in git. |
+| `requirements.txt` | Every Python package, with exact versions (incl. `nodeenv`, which puts Node.js in `.venv`). |
+| `.env.example` | Settings for BOTH servers. The setup copies it to `.env` (not in git). |
+| `setup_project.py` | One-time setup: builds `.venv`, installs everything, makes `.env`, prepares the database. Safe to run again. |
+| `run.py` | Starts both servers from `.venv` with one command. |
 
 ## Getting started
 
-<!-- TODO(week-1): full prerequisites and macOS/Linux steps (task W1-F1) -->
+<!-- TODO(week-1): macOS/Linux steps (task W1-F1) -->
 
-You need Python 3.12+ and Node.js (LTS). First-time setup on Windows
-(PowerShell), from the project root folder:
+You only need **Python 3.12+** (Node.js comes inside the venv). First-time
+setup on Windows (PowerShell), from the project root folder:
 
 ```powershell
-py -3.12 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env
-# Open .env and set DJANGO_SECRET_KEY to a long random value. Make one with:
-.venv\Scripts\python -c "import secrets; print(secrets.token_urlsafe(50))"
+py -3.12 setup_project.py
+# If "py -3.12" says no runtime was found, use:  python3.12 setup_project.py
+```
 
-.venv\Scripts\python backend\manage.py migrate
-# A staff account for the admin pages (asks for email, username, password):
+It does every step for you and skips what is already done:
+
+1. creates the venv `.venv`
+2. installs the Python packages from `requirements.txt`
+3. puts Node.js + npm inside `.venv` (with `nodeenv`)
+4. creates `.env` from `.env.example` with a new random secret key (an existing `.env` is never changed)
+5. installs the frontend packages (`npm ci` in `web\frontend`, with the venv's npm)
+6. creates the database tables and fills the shop (`migrate` + `seed_demo`: 8 categories, 28 products with photos, FAQ)
+
+Then make a staff account for the admin pages (asks for email, username, password):
+
+```powershell
 .venv\Scripts\python backend\manage.py createsuperuser
-# Fill the shop: 8 categories, 28 products (some sold out) with photos, and FAQ. Without it the shop is empty (safe to run again):
-.venv\Scripts\python backend\manage.py seed_demo
-
-cd web\frontend
-npm install
-cd ..\..
 ```
 
 Run both servers (one terminal, from the project root):
@@ -72,17 +75,26 @@ Run both servers (one terminal, from the project root):
 ```
 
 Then open http://localhost:5173 (the API is on http://127.0.0.1:8000).
-Press **Ctrl+C** once to stop both. `run.py` first checks the setup and
-tells you the exact command to fix anything that is missing, including a
-port that another program is already using. It also runs `migrate`, so new
-database tables from a `git pull` are added by themselves.
+Press **Ctrl+C** once to stop both. Both servers run from `.venv`: Django
+with its Python, Vite with its Node.js (started with another Python,
+`run.py` switches to the venv one by itself). `run.py` first checks the setup
+and tells you the exact command to fix anything that is missing, including:
+
+- a `.env` value that does not fit (secret key not set, `VITE_API_BASE_URL`
+  not pointing at the backend, the frontend missing from `CORS_ALLOWED_ORIGINS`)
+- a port that another program is already using
+
+It also runs `migrate`, so new database tables from a `git pull` are added by
+themselves. After a `git pull` that changes `requirements.txt` or
+`package-lock.json`, run the setup again.
 
 - Customers: **Create an account** on the site (`#/register`).
 - Staff: log in at `#/admin/login` with the `createsuperuser` account. The
   Django admin at http://127.0.0.1:8000/admin/ uses the same account.
 
-You can still start the servers one by one if you prefer (two terminals):
-`cd backend; ..\.venv\Scripts\python manage.py runserver` and
+You can still start the servers one by one if you prefer. Activate the venv
+first (`.venv\Scripts\Activate.ps1`), so `python`, `node` and `npm` are the
+venv ones, then in two terminals: `cd backend; python manage.py runserver` and
 `cd web\frontend; npm run dev`.
 
 ## Is the frontend connected to the backend?

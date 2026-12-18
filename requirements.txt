@@ -1,7 +1,23 @@
-# Python packages for the PrintNest backend (Django API).
-# Install into the root .venv:  pip install -r requirements.txt
-Django~=5.2
-django-cors-headers~=4.9
-djangorestframework~=3.16
-djangorestframework-simplejwt~=5.5
-python-dotenv~=1.2
+# Every Python package PrintNest needs, with exact versions so every PC gets
+# the same ones. All of them go into the ONE project venv (.venv in this folder).
+# Easiest: `py -3.12 setup_project.py` installs them (and Node.js) for you.
+# By hand:  .venv\Scripts\python -m pip install -r requirements.txt
+# Python 3.12 or newer is needed.
+
+# --- Backend (Django API) ---------------------------------------------------
+Django==5.2.20                       # web framework, version 5.2 LTS
+djangorestframework==3.18.3          # the JSON API
+djangorestframework-simplejwt==5.5.1 # login tokens (JWT)
+django-cors-headers==4.9.0           # lets the frontend (port 5173) call the API
+python-dotenv==1.2.4                 # reads the .env file
+
+# --- Frontend tool ------------------------------------------------------------
+# Puts Node.js + npm inside .venv, so the Vite frontend server also runs from
+# the venv (no separate Node.js install). Node itself has no Python package.
+nodeenv==1.12.0
+
+# --- Installed by the packages above (listed so the versions stay fixed) ----
+asgiref==3.14.0     # for Django
+sqlparse==0.6.1     # for Django
+tzdata==2026.6      # time zones for Django on Windows
+PyJWT==2.15.1       # for simplejwt
