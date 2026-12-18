@@ -108,6 +108,11 @@ export function createLayout(root, { onLogout }) {
     .get('/content/settings/', { auth: false })
     .then((settings) => footer.setStoreInfo({ about: settings.about, email: settings.support_email }))
     .catch(() => {});
+  // Policy page links (Shipping, Returns, Privacy, ...), also from Django.
+  api
+    .get('/content/pages/', { auth: false })
+    .then((pages) => footer.setPolicyLinks(pages))
+    .catch(() => {});
 
   /**
    * Show Login, or My account + Logout, depending on the login state.
