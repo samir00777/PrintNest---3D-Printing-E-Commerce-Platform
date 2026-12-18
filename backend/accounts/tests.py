@@ -182,3 +182,69 @@ class MeTests(ApiTestCase):
         self.assertEqual(user.first_name, "Anita")
         self.assertFalse(user.is_staff)
         self.assertEqual(user.email, "ana@example.com")
+
+
+RESET = "/api/auth/password-reset/"
+RESET_CONFIRM = "/api/auth/password-reset/confirm/"
+CHANGE = "/api/auth/change-password/"
+NEW_PW = "-".join(["Blue", "Kettle", "Sunrise", "97"])
+
+
+class PasswordTests(ApiTestCase):
+    """Forgot password (email link) and change password."""
+
+    def setUp(self):
+        """One customer who is logged in."""
+        super().setUp()
+        self.ana = make_user("ana@example.com", first_name="Ana")
+        self.login = self.client.post(LOGIN, {"email": "ana@example.com", "password": DUMMY_PW}, format="json").data
+
+    def reset_link_parts(self):
+        """Ask for a reset email and return the uid and token from its link."""
+        import re
+
+        from django.core import mail
+
+        self.client.post(RESET, {"email": "ANA@example.com"}, format="json")
+        link = re.search(r"#/reset-password\?uid=(\S+)&token=(\S+)", mail.outbox[-1].body)
+        return {"uid": link.group(1), "token": link.group(2)}
+
+    def test_reset_request_never_tells_if_the_email_exists(self):
+        """Same answer for a real and an unknown email; only the real one gets mail."""
+        from django.core import mail
+
+        known = self.client.post(RESET, {"email": "ana@example.com"}, format="json")
+        unknown = self.client.post(RESET, {"email": "nobody@example.com"}, format="json")
+        self.assertEqual((known.status_code, unknown.status_code), (200, 200))
+        self.assertEqual(known.data, unknown.data)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("#/reset-password?uid=", mail.outbox[0].body)
+
+    def test_reset_link_sets_password_once_and_logs_out_everywhere(self):
+        """The link works once; old refresh tokens stop working; the new password logs in."""
+        parts = self.reset_link_parts()
+        weak = self.client.post(RESET_CONFIRM, {**parts, "password": "12345678"}, format="json")
+        self.assertIn("password", weak.data)
+        done = self.client.post(RESET_CONFIRM, {**parts, "password": NEW_PW}, format="json")
+        self.assertEqual(done.status_code, 200)
+        again = self.client.post(RESET_CONFIRM, {**parts, "password": NEW_PW + "x"}, format="json")
+        self.assertEqual(again.status_code, 400)
+        self.assertEqual(self.client.post(REFRESH, {"refresh": self.login["refresh"]}, format="json").status_code, 401)
+        self.assertEqual(self.client.post(LOGIN, {"email": "ana@example.com", "password": NEW_PW}, format="json").status_code, 200)
+
+    def test_bad_link_is_refused(self):
+        """A made-up uid or token gives one clear message."""
+        bad = self.client.post(RESET_CONFIRM, {"uid": "MTIz", "token": "nope", "password": NEW_PW}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("reset link", str(bad.data))
+
+    def test_change_password(self):
+        """Needs the right current password; answers with fresh tokens that work."""
+        client = client_for(self.ana)
+        wrong = client.post(CHANGE, {"current_password": "nope", "new_password": NEW_PW}, format="json")
+        self.assertIn("current_password", wrong.data)
+        self.assertEqual(self.client.post(CHANGE, {}, format="json").status_code, 401)
+        done = client.post(CHANGE, {"current_password": DUMMY_PW, "new_password": NEW_PW}, format="json")
+        self.assertEqual(done.status_code, 200)
+        self.assertEqual(self.client.post(REFRESH, {"refresh": done.data["refresh"]}, format="json").status_code, 200)
+        self.assertEqual(self.client.post(REFRESH, {"refresh": self.login["refresh"]}, format="json").status_code, 401)

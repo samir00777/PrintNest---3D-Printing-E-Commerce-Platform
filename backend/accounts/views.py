@@ -1,4 +1,4 @@
-"""API views for accounts: register, login, refresh, logout and "me"."""
+"""API views for accounts: register, login, refresh, logout, "me" and passwords."""
 
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -8,7 +8,16 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
-from .serializers import LoginSerializer, RegisterSerializer, UserSerializer, tokens_for
+from .passwords import send_reset_link, set_new_password
+from .serializers import (
+    ChangePasswordSerializer,
+    LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    RegisterSerializer,
+    UserSerializer,
+    tokens_for,
+)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -69,3 +78,56 @@ class MeView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         """Always the user who sent the request."""
         return self.request.user
+
+
+class PasswordResetRequestView(APIView):
+    """POST /api/auth/password-reset/ - {email}: email a reset link.
+
+    Always the same answer, so it never tells whether an account exists.
+    """
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        """Send the link (if the account exists) and answer 200."""
+        body = PasswordResetRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        send_reset_link(body.validated_data["email"])
+        return Response({"detail": "If an account uses that email, we sent it a link to reset the password."})
+
+
+class PasswordResetConfirmView(APIView):
+    """POST /api/auth/password-reset/confirm/ - {uid, token, password}: set a new password."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        """Check the link, save the password, log out every device."""
+        body = PasswordResetConfirmSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        set_new_password(body.validated_data["user"], body.validated_data["password"])
+        return Response({"detail": "Password changed. You can log in with the new password now."})
+
+
+class ChangePasswordView(APIView):
+    """POST /api/auth/change-password/ - {current_password, new_password}.
+
+    Other devices are logged out; this one gets fresh tokens.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        """Check the current password, save the new one, answer with new tokens."""
+        body = ChangePasswordSerializer(data=request.data, context={"request": request})
+        body.is_valid(raise_exception=True)
+        set_new_password(request.user, body.validated_data["new_password"])
+        return Response({"detail": "Password changed.", **tokens_for(request.user)})

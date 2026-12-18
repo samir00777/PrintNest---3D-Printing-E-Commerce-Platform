@@ -83,3 +83,59 @@ def tokens_for(user):
     """Return {"access", "refresh"} tokens for a user (used after sign-up)."""
     refresh = LoginSerializer.get_token(user)
     return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+def check_password_rules(password, user):
+    """Django's password rules (length, common, numeric, like the name)."""
+    try:
+        validate_password(password, user)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError(list(error.messages)) from error
+    return password
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    """Forgot password: the account's email."""
+
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Reset password: the link's uid and token plus the new password."""
+
+    uid = serializers.CharField()
+    token = serializers.CharField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        """The link must be valid and the password must follow the rules."""
+        from .passwords import user_from_reset_link
+
+        user = user_from_reset_link(attrs["uid"], attrs["token"])
+        if user is None:
+            raise serializers.ValidationError(
+                {"detail": "This reset link is wrong, too old or already used. Ask for a new one."}
+            )
+        try:
+            check_password_rules(attrs["password"], user)
+        except serializers.ValidationError as error:
+            raise serializers.ValidationError({"password": error.detail}) from error
+        attrs["user"] = user
+        return attrs
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    """Logged in: the current password and a new one."""
+
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_current_password(self, value):
+        """The current password must be right."""
+        if not self.context["request"].user.check_password(value):
+            raise serializers.ValidationError("Your current password is not right.")
+        return value
+
+    def validate_new_password(self, value):
+        """Django's password rules apply to the new password."""
+        return check_password_rules(value, self.context["request"].user)
