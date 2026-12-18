@@ -15,6 +15,9 @@ const TONE_BY_STATUS = {
   cancelled: 'border-danger text-danger',
   declined: 'border-danger text-danger',
   rejected: 'border-danger text-danger',
+  // Coupons and other things that are switched on or off.
+  active: 'border-success text-success',
+  off: 'border-line text-ink-600',
 };
 
 /**
