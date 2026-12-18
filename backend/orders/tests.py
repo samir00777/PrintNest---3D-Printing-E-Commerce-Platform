@@ -244,3 +244,64 @@ class CartPreviewTests(OrderTestCase):
         """Quantity 0 is a 400."""
         response = self.client.post(PREVIEW, {"items": [{"product": self.vase.pk, "quantity": 0}]}, format="json")
         self.assertEqual(response.status_code, 400)
+
+
+class TimelineAndEmailTests(OrderTestCase):
+    """Every status change is saved for the timeline and emailed to the customer."""
+
+    def place_and_send(self):
+        """Place an order, running the after-save email step like a real request."""
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.place([{"product": self.vase.pk, "quantity": 1}])
+        return response.data
+
+    def move(self, order_id, new_status):
+        """Staff move the order on (emails sent after saving)."""
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.staff.patch(self.url(order_id), {"status": new_status}, format="json")
+
+    def test_confirmation_email_and_first_step(self):
+        """A new order is emailed with its number, items and total; step 1 is done."""
+        from django.core import mail
+
+        order = self.place_and_send()
+        self.assertEqual(len(mail.outbox), 1)
+        sent = mail.outbox[0]
+        self.assertEqual(sent.to, ["ana@example.com"])
+        self.assertIn(order["number"], sent.subject)
+        self.assertIn("1 x Spiral vase", sent.body)
+        self.assertIn("track-order?number=", sent.body)
+        steps = order["timeline"]
+        self.assertEqual([s["status"] for s in steps], ["pending", "confirmed", "printing", "shipped", "delivered"])
+        self.assertEqual([s["done"] for s in steps], [True, False, False, False, False])
+        self.assertIsNotNone(steps[0]["at"])
+
+    def test_steps_fill_in_and_each_change_is_emailed(self):
+        """confirmed -> printing: two more done steps and two more emails."""
+        from django.core import mail
+
+        order_id = self.place_and_send()["id"]
+        self.move(order_id, "confirmed")
+        steps = self.move(order_id, "printing").data["timeline"]
+        self.assertEqual([s["done"] for s in steps], [True, True, True, False, False])
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertIn("Printing", mail.outbox[-1].subject)
+        # The public tracking page gets the same timeline.
+        tracked = self.client.post(TRACK, {"number": Order.objects.get().number, "email": "ana@example.com"}, format="json")
+        self.assertEqual([s["done"] for s in tracked.data["timeline"]], [True, True, True, False, False])
+
+    def test_cancelled_order_ends_with_cancelled(self):
+        """A cancelled order shows its done steps, then "Cancelled", and no future steps."""
+        order_id = self.place_and_send()["id"]
+        self.move(order_id, "confirmed")
+        steps = self.move(order_id, "cancelled").data["timeline"]
+        self.assertEqual([s["status"] for s in steps], ["pending", "confirmed", "cancelled"])
+
+    def test_mail_problem_does_not_break_the_order(self):
+        """If sending fails, the order is still placed."""
+        from unittest import mock
+
+        with mock.patch("orders.emails.send_mail", side_effect=OSError("mail server down")):
+            with self.assertLogs("orders.emails", level="ERROR"):
+                order = self.place_and_send()
+        self.assertTrue(Order.objects.filter(pk=order["id"]).exists())

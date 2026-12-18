@@ -13,7 +13,8 @@ from rest_framework.exceptions import ValidationError
 
 from catalog.models import Product
 
-from .models import Order, OrderItem, OrderStatus
+from . import emails
+from .models import Order, OrderItem, OrderStatus, OrderStatusChange
 
 # How customers get their order and pay for it, for now: free delivery, and
 # they pay when it arrives. Change these here; the cart page only shows them.
@@ -120,6 +121,8 @@ def place_order(user, items, delivery):
             quantity=line.quantity,
         )
         Product.objects.filter(pk=line.product_id).update(stock=F("stock") - line.quantity)
+    OrderStatusChange.objects.create(order=order, status=order.status)
+    emails.order_placed(order)
     return order
 
 
@@ -143,4 +146,40 @@ def change_status(order, new_status):
 
     order.status = new_status
     order.save(update_fields=["status", "updated_at"])
+    OrderStatusChange.objects.create(order=order, status=new_status)
+    emails.status_changed(order)
     return order
+
+
+# The normal steps of an order, in order (cancelled can end it early).
+TIMELINE_STEPS = [
+    OrderStatus.PENDING,
+    OrderStatus.CONFIRMED,
+    OrderStatus.PRINTING,
+    OrderStatus.SHIPPED,
+    OrderStatus.DELIVERED,
+]
+# Timeline words that read better than the status name.
+TIMELINE_LABELS = {OrderStatus.PENDING: "Order placed"}
+
+
+def order_timeline(order):
+    """The order's steps for the timeline: what happened when, and what comes next.
+
+    Returns:
+        A list of {"status", "label", "done", "at"} in step order. A
+        cancelled order ends with a "Cancelled" step after its last done step.
+    """
+    reached = {}
+    for change in order.history.all():
+        reached.setdefault(change.status, change.created_at)
+    steps = []
+    for step in TIMELINE_STEPS:
+        done = step in reached
+        if order.status == OrderStatus.CANCELLED and not done:
+            break  # a cancelled order shows no future steps
+        label = TIMELINE_LABELS.get(step, step.label)
+        steps.append({"status": step.value, "label": label, "done": done, "at": reached.get(step)})
+    if order.status == OrderStatus.CANCELLED:
+        steps.append({"status": "cancelled", "label": "Cancelled", "done": True, "at": reached.get(OrderStatus.CANCELLED)})
+    return steps

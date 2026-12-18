@@ -37,7 +37,7 @@ class OrderViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.Ge
 
     def get_queryset(self):
         """Staff get every order; a customer only their own."""
-        orders = Order.objects.select_related("user").prefetch_related("items")
+        orders = Order.objects.select_related("user").prefetch_related("items", "history")
         if not is_staff(self.request.user):
             orders = orders.filter(user=self.request.user)
         wanted_status = self.request.query_params.get("status")
@@ -90,7 +90,7 @@ class TrackOrderView(APIView):
         query = TrackOrderSerializer(data=request.data)
         query.is_valid(raise_exception=True)
         order = (
-            Order.objects.prefetch_related("items")
+            Order.objects.prefetch_related("items", "history")
             .filter(
                 number__iexact=query.validated_data["number"].strip(),
                 email__iexact=query.validated_data["email"],

@@ -5,7 +5,7 @@ import re
 from rest_framework import serializers
 
 from .models import Order, OrderItem, OrderStatus
-from .services import place_order
+from .services import order_timeline, place_order
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -25,14 +25,19 @@ class OrderSerializer(serializers.ModelSerializer):
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     customer = serializers.EmailField(source="user.email", read_only=True, default=None)
     next_statuses = serializers.SerializerMethodField()
+    timeline = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
             "id", "number", "status", "status_label", "next_statuses", "customer",
             "full_name", "email", "phone", "address", "city", "postcode", "note",
-            "total", "items", "created_at", "updated_at",
+            "total", "items", "timeline", "created_at", "updated_at",
         ]
+
+    def get_timeline(self, order):
+        """The order's steps with dates (see services.order_timeline)."""
+        return order_timeline(order)
 
     def get_next_statuses(self, order):
         """The statuses staff may pick next, in the normal order of work."""
@@ -119,10 +124,15 @@ class TrackedOrderSerializer(serializers.ModelSerializer):
 
     status_label = serializers.CharField(source="get_status_display", read_only=True)
     items = serializers.SerializerMethodField()
+    timeline = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
-        fields = ["number", "status", "status_label", "total", "items", "created_at", "updated_at"]
+        fields = ["number", "status", "status_label", "total", "items", "timeline", "created_at", "updated_at"]
+
+    def get_timeline(self, order):
+        """The order's steps with dates (see services.order_timeline)."""
+        return order_timeline(order)
 
     def get_items(self, order):
         """Just names and quantities."""

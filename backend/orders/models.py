@@ -105,3 +105,18 @@ class OrderItem(models.Model):
     def __str__(self):
         """e.g. "2 x Spiral vase"."""
         return f"{self.quantity} x {self.product_name}"
+
+
+class OrderStatusChange(models.Model):
+    """When an order reached a status: the steps of the order timeline."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="history")
+    status = models.CharField(max_length=10, choices=OrderStatus.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        """e.g. "PN-7K3QX9AB: Shipped"."""
+        return f"{self.order}: {self.get_status_display()}"
