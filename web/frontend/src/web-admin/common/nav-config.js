@@ -10,6 +10,7 @@ export const SIDEBAR_ITEMS = [
   { label: 'Reviews', href: '#/admin/reviews', icon: 'star' },
   { label: 'Coupons', href: '#/admin/coupons', icon: 'ticket-perforated' },
   { label: 'Content & FAQ', href: '#/admin/content', icon: 'file-earmark-text' },
+  { label: 'Pages', href: '#/admin/pages', icon: 'journal-text' },
   { label: 'Store settings', href: '#/admin/settings', icon: 'gear' },
   { label: 'AI assistant', href: '#/admin/ai-assistant', icon: 'stars' },
 ];

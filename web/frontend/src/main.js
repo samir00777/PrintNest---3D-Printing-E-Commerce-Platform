@@ -22,6 +22,7 @@ import { createLayout as createSiteLayout } from './public-website/common/layout
 import { renderNotFound as renderSiteNotFound } from './public-website/common/not-found.js';
 import { render as renderFaq } from './public-website/content-and-faq/index.js';
 import { render as renderHome } from './public-website/content-and-faq/home.js';
+import { render as renderPolicyPage } from './public-website/content-and-faq/page.js';
 import { render as renderRequest } from './public-website/custom-requests/index.js';
 import { render as renderTrackOrder } from './public-website/order-management/index.js';
 import { render as renderShop } from './public-website/product-catalogue/index.js';
@@ -45,6 +46,7 @@ import { adminGuard, loginPathFor as adminLoginPathFor } from './web-admin/commo
 import { createLayout as createAdminLayout } from './web-admin/common/layout.js';
 import { renderNotFound as renderAdminNotFound } from './web-admin/common/not-found.js';
 import { render as renderContent } from './web-admin/content-and-faq/index.js';
+import { render as renderPages } from './web-admin/content-and-faq/pages.js';
 import { render as renderCoupons } from './web-admin/coupons/index.js';
 import { render as renderCustomRequests } from './web-admin/custom-requests/index.js';
 import { render as renderDashboard } from './web-admin/dashboard-and-reports/index.js';
@@ -71,6 +73,7 @@ const routes = {
   '/cart': { title: 'Cart', render: renderCart },
   '/track-order': { title: 'Track order', render: renderTrackOrder },
   '/faq': { title: 'FAQ', render: renderFaq },
+  '/page': { title: 'Page', render: renderPolicyPage },
 
   // Customer account
   '/login': { title: 'Log in', render: renderLogin },
@@ -93,6 +96,7 @@ const routes = {
   '/admin/reviews': { title: 'Reviews', render: renderAdminReviews, meta: staff },
   '/admin/coupons': { title: 'Coupons', render: renderCoupons, meta: staff },
   '/admin/content': { title: 'Content & FAQ', render: renderContent, meta: staff },
+  '/admin/pages': { title: 'Pages', render: renderPages, meta: staff },
   '/admin/settings': { title: 'Store settings', render: renderSettings, meta: staff },
   '/admin/ai-assistant': { title: 'AI assistant', render: renderAiAssistant, meta: staff },
 };
