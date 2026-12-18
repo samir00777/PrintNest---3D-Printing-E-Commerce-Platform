@@ -29,6 +29,7 @@ import { render as renderProduct } from './public-website/product-catalogue/prod
 
 // Customer account (user panel)
 import { render as renderLogin } from './user-panel/authentication/index.js';
+import { renderForgot, renderReset } from './user-panel/authentication/password.js';
 import { render as renderRegister } from './user-panel/authentication/register.js';
 import { withAccountNav } from './user-panel/common/account-nav.js';
 import { authGuard, loginPathFor } from './user-panel/common/auth-guard.js';
@@ -73,6 +74,8 @@ const routes = {
   // Customer account
   '/login': { title: 'Log in', render: renderLogin },
   '/register': { title: 'Create an account', render: renderRegister },
+  '/forgot-password': { title: 'Forgot password', render: renderForgot },
+  '/reset-password': { title: 'Choose a new password', render: renderReset },
   '/orders': { title: 'My orders', render: withAccountNav(renderMyOrders), meta: customer },
   '/wishlist': { title: 'My wishlist', render: withAccountNav(renderWishlist), meta: customer },
   '/reviews': { title: 'My reviews', render: withAccountNav(renderMyReviews), meta: customer },

@@ -35,7 +35,10 @@ export function render(container, ctx) {
       createEl('h1', { class: 'text-3xl', text: 'Log in' }),
       createEl('p', { class: 'mb-6 mt-2 text-ink-600', text: 'See your orders, follow custom prints and manage your account.' }),
       createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, form),
-      createEl('p', { class: 'mt-4 text-sm text-ink-600' }, [
+      createEl('p', { class: 'mt-4 text-sm' }, [
+        createEl('a', { href: '#/forgot-password', class: 'font-medium text-accent-700 underline underline-offset-4', text: 'Forgot your password?' }),
+      ]),
+      createEl('p', { class: 'mt-2 text-sm text-ink-600' }, [
         'New to PrintNest? ',
         createEl('a', {
           href: `#/register?next=${encodeURIComponent(next)}`,
