@@ -16,7 +16,7 @@ import { EmptyState } from './EmptyState.js';
 
 /**
  * @typedef {Object} TableAction
- * @property {string} label - Button text, e.g. "Delete".
+ * @property {string|function(Object): string} label - Button text, e.g. "Delete" (or a function of the row, e.g. "Hide"/"Show").
  * @property {string} [icon] - Bootstrap icon name without "bi-".
  * @property {'primary'|'secondary'|'ghost'|'danger'} [variant='ghost']
  * @property {(row: Object, button: HTMLButtonElement) => void} onClick
@@ -72,13 +72,15 @@ export function Table({ columns, rows = [], actions = [], caption, rowLabel, emp
         'div',
         { class: 'flex justify-end gap-1' },
         actions.map((action) => {
+          // The label can depend on the row, e.g. "Hide" or "Show".
+          const label = typeof action.label === 'function' ? action.label(row) : action.label;
           const button = Button({
-            label: action.label,
+            label,
             icon: action.icon,
             variant: action.variant || 'ghost',
             size: 'sm',
             // Visible text is just "Delete"; screen readers hear "Delete Benchy".
-            ariaLabel: `${action.label} ${labelFor(row)}`,
+            ariaLabel: `${label} ${labelFor(row)}`,
           });
           button.addEventListener('click', () => action.onClick(row, button));
           return button;
