@@ -4,7 +4,7 @@ import re
 
 from rest_framework import serializers
 
-from .models import Order, OrderItem, OrderStatus
+from .models import Coupon, Order, OrderItem, OrderStatus
 from .services import order_timeline, place_order
 
 
@@ -32,7 +32,7 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             "id", "number", "status", "status_label", "next_statuses", "customer",
             "full_name", "email", "phone", "address", "city", "postcode", "note",
-            "total", "items", "timeline", "created_at", "updated_at",
+            "coupon_code", "discount", "total", "items", "timeline", "created_at", "updated_at",
         ]
 
     def get_timeline(self, order):
@@ -53,9 +53,10 @@ class CartItemSerializer(serializers.Serializer):
 
 
 class CartPreviewSerializer(serializers.Serializer):
-    """The cart to price: only product ids and quantities."""
+    """The cart to price: only product ids and quantities, and an optional coupon."""
 
     items = CartItemSerializer(many=True, max_length=50)
+    coupon = serializers.CharField(max_length=30, required=False, allow_blank=True)
 
 
 class CartLineSerializer(serializers.Serializer):
@@ -85,6 +86,7 @@ class PlaceOrderSerializer(serializers.Serializer):
     city = serializers.CharField(max_length=80)
     postcode = serializers.CharField(max_length=10)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    coupon = serializers.CharField(max_length=30, required=False, allow_blank=True)
 
     def validate_phone(self, value):
         """7 to 15 digits; spaces, dashes, brackets and a leading + are fine."""
@@ -103,7 +105,8 @@ class PlaceOrderSerializer(serializers.Serializer):
     def create(self, validated_data):
         """Hand over to the order rules in services.py."""
         items = validated_data.pop("items")
-        return place_order(self.context["request"].user, items, validated_data)
+        coupon = validated_data.pop("coupon", "")
+        return place_order(self.context["request"].user, items, validated_data, coupon_code=coupon)
 
 
 class StatusChangeSerializer(serializers.Serializer):
@@ -128,7 +131,7 @@ class TrackedOrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ["number", "status", "status_label", "total", "items", "timeline", "created_at", "updated_at"]
+        fields = ["number", "status", "status_label", "coupon_code", "discount", "total", "items", "timeline", "created_at", "updated_at"]
 
     def get_timeline(self, order):
         """The order's steps with dates (see services.order_timeline)."""
@@ -137,3 +140,39 @@ class TrackedOrderSerializer(serializers.ModelSerializer):
     def get_items(self, order):
         """Just names and quantities."""
         return [{"product_name": i.product_name, "quantity": i.quantity} for i in order.items.all()]
+
+
+class CouponSerializer(serializers.ModelSerializer):
+    """Staff: a discount coupon."""
+
+    kind_label = serializers.CharField(source="get_kind_display", read_only=True)
+
+    class Meta:
+        model = Coupon
+        fields = [
+            "id", "code", "description", "kind", "kind_label", "value", "min_order", "max_discount",
+            "is_active", "valid_until", "usage_limit", "times_used", "created_at",
+        ]
+        read_only_fields = ["id", "times_used", "created_at"]
+
+    def validate_code(self, value):
+        """Letters, digits, - and _ only; unique whatever the letter case."""
+        import re
+
+        code = value.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9_-]{3,30}", code):
+            raise serializers.ValidationError("Use 3-30 letters, digits, - or _ (no spaces).")
+        others = Coupon.objects.filter(code=code)
+        if self.instance:
+            others = others.exclude(pk=self.instance.pk)
+        if others.exists():
+            raise serializers.ValidationError("A coupon with this code already exists.")
+        return code
+
+    def validate(self, attrs):
+        """A percent coupon can't take off more than 100%."""
+        kind = attrs.get("kind", getattr(self.instance, "kind", "percent"))
+        value = attrs.get("value", getattr(self.instance, "value", None))
+        if kind == "percent" and value is not None and value > 100:
+            raise serializers.ValidationError({"value": "A percent coupon can be at most 100."})
+        return attrs

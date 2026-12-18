@@ -1,4 +1,6 @@
-"""API views for orders."""
+"""API views for orders and coupons."""
+
+from decimal import Decimal
 
 from rest_framework import mixins, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -9,10 +11,12 @@ from rest_framework.views import APIView
 
 from config.permissions import is_staff
 
-from .models import Order, OrderStatus
+from .coupons import check_coupon
+from .models import Coupon, Order, OrderStatus
 from .serializers import (
     CartLineSerializer,
     CartPreviewSerializer,
+    CouponSerializer,
     OrderSerializer,
     PlaceOrderSerializer,
     StatusChangeSerializer,
@@ -116,17 +120,41 @@ class CartPreviewView(APIView):
     authentication_classes = []
 
     def post(self, request):
-        """Answer {"lines", "subtotal", "delivery_fee", "total", "payment_note", "can_order"}."""
+        """Answer {"lines", "subtotal", "delivery_fee", "discount", "coupon", "coupon_error", "total", ...}.
+
+        A coupon that can't be used is not an error here: the cart shows
+        `coupon_error` and the price without it.
+        """
         cart = CartPreviewSerializer(data=request.data)
         cart.is_valid(raise_exception=True)
         lines = price_cart(cart.validated_data["items"])
+        subtotal = cart_total(lines)
+        discount, coupon_info, coupon_error = Decimal("0"), None, ""
+        code = cart.validated_data.get("coupon", "").strip()
+        if code and lines:
+            try:
+                coupon, discount = check_coupon(code, subtotal)
+                coupon_info = {"code": coupon.code, "description": coupon.description}
+            except ValidationError as error:
+                coupon_error = error.detail["coupon"][0]
         return Response(
             {
                 "lines": CartLineSerializer(lines, many=True, context={"request": request}).data,
-                "subtotal": f"{cart_total(lines):.2f}",
+                "subtotal": f"{subtotal:.2f}",
                 "delivery_fee": f"{delivery_fee(lines):.2f}",
-                "total": f"{order_total(lines):.2f}",
+                "discount": f"{discount:.2f}",
+                "coupon": coupon_info,
+                "coupon_error": coupon_error,
+                "total": f"{order_total(lines) - discount:.2f}",
                 "payment_note": PAYMENT_NOTE,
                 "can_order": bool(lines) and not any(line.problem for line in lines),
             }
         )
+
+
+class CouponViewSet(viewsets.ModelViewSet):
+    """/api/orders/coupons/ - staff only: add, edit, switch off and delete coupons."""
+
+    serializer_class = CouponSerializer
+    permission_classes = [permissions.IsAdminUser]
+    queryset = Coupon.objects.all()

@@ -52,7 +52,8 @@ def order_placed(order):
     body = (
         f"Hello {order.full_name},\n\n"
         f"We got your order {order.number}.\n\n{lines}\n\n"
-        f"Total: Rs. {order.total} (pay on delivery: cash or UPI)\n"
+        + (f"Coupon {order.coupon_code}: - Rs. {order.discount}\n" if order.discount else "")
+        + f"Total: Rs. {order.total} (pay on delivery: cash or UPI)\n"
         f"Delivery to: {order.address}, {order.city} {order.postcode}\n\n"
         f"Follow your order: {track_link(order)}\n" + signature()
     )

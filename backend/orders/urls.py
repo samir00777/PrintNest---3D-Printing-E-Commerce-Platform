@@ -8,6 +8,8 @@ from . import views
 app_name = "orders"
 
 router = SimpleRouter()
+# "coupons" first, so it is not read as an order id.
+router.register("coupons", views.CouponViewSet, basename="coupon")
 router.register("", views.OrderViewSet, basename="order")
 
 urlpatterns = [

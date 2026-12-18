@@ -1,6 +1,7 @@
 """Database models for orders of ready-made products."""
 
 import secrets
+from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
@@ -60,6 +61,9 @@ class Order(models.Model):
     note = models.TextField(blank=True)
 
     # Worked out by the server from the products' prices (never sent by the browser).
+    # Discount code used at checkout and the money it took off the items.
+    coupon_code = models.CharField(max_length=30, blank=True)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -120,3 +124,47 @@ class OrderStatusChange(models.Model):
     def __str__(self):
         """e.g. "PN-7K3QX9AB: Shipped"."""
         return f"{self.order}: {self.get_status_display()}"
+
+
+class CouponKind(models.TextChoices):
+    """How a coupon takes money off."""
+
+    PERCENT = "percent", "Percent off the items"
+    AMOUNT = "amount", "Fixed amount off"
+
+
+class Coupon(models.Model):
+    """A discount code customers type at checkout. The rules are in coupons.py."""
+
+    code = models.CharField(max_length=30, unique=True, help_text="What customers type, e.g. WELCOME10 (saved in capitals).")
+    description = models.CharField(max_length=120, blank=True, help_text="Shown in the cart, e.g. 10% off your first order.")
+    kind = models.CharField(max_length=10, choices=CouponKind.choices, default=CouponKind.PERCENT)
+    value = models.DecimalField(
+        max_digits=8, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))],
+        help_text="Percent (e.g. 10) or rupees (e.g. 100).",
+    )
+    min_order = models.DecimalField(
+        "minimum order", max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)],
+        help_text="Items total needed to use it (0 = any order).",
+    )
+    max_discount = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(0)],
+        help_text="Percent coupons: the most it can take off (empty = no limit).",
+    )
+    is_active = models.BooleanField(default=True)
+    valid_until = models.DateTimeField(null=True, blank=True, help_text="Empty = no end date.")
+    usage_limit = models.PositiveIntegerField(null=True, blank=True, help_text="How many orders may use it (empty = no limit).")
+    times_used = models.PositiveIntegerField(default=0, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        """Codes are stored in capitals, so "welcome10" = "WELCOME10"."""
+        self.code = self.code.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        """The code."""
+        return self.code

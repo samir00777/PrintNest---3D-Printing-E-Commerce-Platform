@@ -305,3 +305,76 @@ class TimelineAndEmailTests(OrderTestCase):
             with self.assertLogs("orders.emails", level="ERROR"):
                 order = self.place_and_send()
         self.assertTrue(Order.objects.filter(pk=order["id"]).exists())
+
+
+class CouponTests(OrderTestCase):
+    """Coupons are checked by Django in the cart preview and again at checkout."""
+
+    def setUp(self):
+        """A 10% coupon (max 100, from 500) and a fixed Rs. 50 coupon used once already."""
+        super().setUp()
+        from .models import Coupon
+
+        self.ten = Coupon.objects.create(code="welcome10", kind="percent", value=10, min_order=500, max_discount=100)
+        self.fifty = Coupon.objects.create(code="FLAT50", kind="amount", value=50, usage_limit=2)
+        self.fifty.times_used = 1
+        self.fifty.save()
+
+    def preview(self, items, coupon):
+        """Price a cart with a coupon."""
+        return self.client.post(PREVIEW, {"items": items, "coupon": coupon}, format="json").data
+
+    def test_preview_applies_a_valid_coupon(self):
+        """Code in any case; 10% of 899 = 89.90 off."""
+        data = self.preview([{"product": self.vase.pk, "quantity": 1}], " Welcome10 ")
+        self.assertEqual((data["discount"], data["total"], data["coupon_error"]), ("89.90", "809.10", ""))
+        self.assertEqual(data["coupon"]["code"], "WELCOME10")
+
+    def test_percent_cap_and_fixed_amount(self):
+        """10% of 1798 is capped at 100; a fixed coupon never takes more than the items."""
+        self.assertEqual(self.preview([{"product": self.vase.pk, "quantity": 2}], "WELCOME10")["discount"], "100.00")
+        self.fifty.value = 1000
+        self.fifty.save()
+        self.assertEqual(self.preview([{"product": self.clip.pk, "quantity": 1}], "FLAT50")["discount"], "149.50")
+
+    def test_preview_explains_why_a_coupon_does_not_work(self):
+        """Unknown, too small an order, expired, used up: a reason and no discount."""
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        clip = [{"product": self.clip.pk, "quantity": 1}]
+        self.assertEqual(self.preview(clip, "NOPE")["coupon_error"], "This coupon code is not valid.")
+        small = self.preview(clip, "WELCOME10")
+        self.assertIn("at least Rs. 500", small["coupon_error"])
+        self.assertEqual((small["discount"], small["total"]), ("0.00", "149.50"))
+        self.ten.valid_until = timezone.now() - timedelta(days=1)
+        self.ten.save()
+        self.assertEqual(self.preview([{"product": self.vase.pk, "quantity": 1}], "WELCOME10")["coupon_error"], "This coupon has expired.")
+        self.fifty.times_used = 2
+        self.fifty.save()
+        self.assertEqual(self.preview(clip, "FLAT50")["coupon_error"], "This coupon has been used up.")
+
+    def test_checkout_saves_discount_and_counts_the_use(self):
+        """The order keeps the code and discount; the coupon's last use is taken."""
+        response = self.place([{"product": self.vase.pk, "quantity": 1}], coupon="flat50")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual((response.data["coupon_code"], response.data["discount"], response.data["total"]), ("FLAT50", "50.00", "849.00"))
+        self.fifty.refresh_from_db()
+        self.assertEqual(self.fifty.times_used, 2)
+        # Used up now: checkout refuses it, and nothing is saved or taken from stock.
+        again = self.place([{"product": self.vase.pk, "quantity": 1}], coupon="FLAT50")
+        self.assertEqual(again.status_code, 400)
+        self.assertIn("coupon", again.data)
+        self.assertEqual(Order.objects.count(), 1)
+        self.vase.refresh_from_db()
+        self.assertEqual(self.vase.stock, 4)
+
+    def test_only_staff_manage_coupons(self):
+        """Customers get 403; staff add one (code saved in capitals, rules checked)."""
+        body = {"code": "summer-20", "kind": "percent", "value": "20"}
+        self.assertEqual(self.customer.post("/api/orders/coupons/", body, format="json").status_code, 403)
+        made = self.staff.post("/api/orders/coupons/", body, format="json")
+        self.assertEqual((made.status_code, made.data["code"]), (201, "SUMMER-20"))
+        self.assertIn("value", self.staff.post("/api/orders/coupons/", {"code": "BIG", "kind": "percent", "value": "150"}, format="json").data)
+        self.assertIn("code", self.staff.post("/api/orders/coupons/", {"code": "has space", "kind": "amount", "value": "5"}, format="json").data)

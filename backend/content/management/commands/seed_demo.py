@@ -14,6 +14,7 @@ from django.core.management.base import BaseCommand
 
 from catalog.models import Category, Product
 from content.models import Faq, StoreSettings
+from orders.models import Coupon, CouponKind
 
 # Real photos for the demo products: <SKU>.jpg, free stock photos.
 # Who took each photo and its licence are listed in CREDITS.md next to them.
@@ -169,6 +170,18 @@ class Command(BaseCommand):
             product, created = Product.objects.get_or_create(sku=fields.pop("sku"), defaults=fields)
             new_products += created
             new_photos += self.add_photo(product)
+
+        # A welcome coupon to try the discount box in the cart (staff can switch it off).
+        Coupon.objects.get_or_create(
+            code="WELCOME10",
+            defaults={
+                "description": "10% off your order (up to Rs. 200) from Rs. 499",
+                "kind": CouponKind.PERCENT,
+                "value": 10,
+                "min_order": 499,
+                "max_discount": 200,
+            },
+        )
 
         new_faqs = 0
         for position, (question, answer) in enumerate(DEMO_FAQS, start=1):

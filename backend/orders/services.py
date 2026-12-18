@@ -14,6 +14,7 @@ from rest_framework.exceptions import ValidationError
 from catalog.models import Product
 
 from . import emails
+from .coupons import check_coupon
 from .models import Order, OrderItem, OrderStatus, OrderStatusChange
 
 # How customers get their order and pay for it, for now: free delivery, and
@@ -90,13 +91,14 @@ def order_total(lines):
 
 
 @transaction.atomic
-def place_order(user, items, delivery):
+def place_order(user, items, delivery, coupon_code=""):
     """Create an order, work out the total and take the items out of stock.
 
     Args:
         user: The logged-in customer.
         items: List of {"product": <id>, "quantity": <int>}.
         delivery: Dict with full_name, email, phone, address, city, postcode, note.
+        coupon_code: Optional discount code (checked again here, and counted).
 
     Returns:
         The new Order.
@@ -110,7 +112,19 @@ def place_order(user, items, delivery):
     if problems:
         raise ValidationError({"items": problems})
 
-    order = Order.objects.create(user=user, total=order_total(lines), **delivery)
+    coupon, discount = None, Decimal("0")
+    if coupon_code:
+        coupon, discount = check_coupon(coupon_code, cart_total(lines), lock=True)
+        coupon.times_used = F("times_used") + 1
+        coupon.save(update_fields=["times_used"])
+
+    order = Order.objects.create(
+        user=user,
+        total=order_total(lines) - discount,
+        discount=discount,
+        coupon_code=coupon.code if coupon else "",
+        **delivery,
+    )
     for line in lines:
         OrderItem.objects.create(
             order=order,

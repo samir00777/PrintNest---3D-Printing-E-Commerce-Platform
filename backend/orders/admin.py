@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import Order, OrderItem
+from .models import Coupon, Order, OrderItem
 
 
 class OrderItemInline(admin.TabularInline):
@@ -31,3 +31,14 @@ class OrderAdmin(admin.ModelAdmin):
     search_fields = ("number", "full_name", "email", "phone")
     readonly_fields = ("number", "user", "status", "total", "created_at", "updated_at")
     inlines = [OrderItemInline]
+
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    """Discount coupons: switch one off with "active"."""
+
+    list_display = ("code", "kind", "value", "min_order", "is_active", "valid_until", "times_used", "usage_limit")
+    list_editable = ("is_active",)
+    list_filter = ("kind", "is_active")
+    search_fields = ("code", "description")
+    readonly_fields = ("times_used",)
