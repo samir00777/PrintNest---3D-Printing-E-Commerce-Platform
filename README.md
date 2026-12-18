@@ -126,20 +126,27 @@ them in the browser to read the data. "Staff" means a user with `is_staff`.
 | `POST auth/register/`, `auth/login/` | anyone | Create an account / log in with email + password. Answer: `access` + `refresh` tokens and the user. |
 | `POST auth/refresh/`, `auth/logout/` | anyone with a token | New access token (the old refresh token is blocked) / log out. |
 | `GET, PATCH auth/me/` | logged in | Your profile (only the name can change). |
+| `POST auth/password-reset/` | anyone | Emails a reset link (same answer for every email, so it never tells who has an account). |
+| `POST auth/password-reset/confirm/` | anyone with the link | `uid`, `token`, `password`: sets a new password once and logs out every device. |
+| `POST auth/change-password/` | logged in | `current_password`, `new_password`; other devices are logged out, this one gets new tokens. |
 | `GET catalog/categories/` | anyone | Shop categories with how many products each has and a cover photo (staff can add, edit, delete). |
+| `GET catalog/products/<id>/reviews/` | anyone | Visible reviews, the average rating and whether you may review it (only after a delivered order). |
+| `GET, POST catalog/reviews/`, `PATCH, DELETE catalog/reviews/<id>/`, `GET catalog/reviews/to-write/` | logged in | Your reviews and the products waiting for one. Staff see all (`?visible=0/1`) and can hide or show them. |
 | `GET catalog/products/` | anyone | Products in the shop; `?search=`, `?category=<slug>`, `?material=`, `?in_stock=1` (or `0` = sold out), `?featured=1`, `?sort=name\|price\|-price\|newest`. Staff also see hidden ones. |
 | `POST, PATCH, DELETE catalog/products/<id>/` | staff | Add, edit, delete products. |
 | `POST, DELETE catalog/products/<id>/image/` | staff | Upload (JPG/PNG/WebP, max 2 MB, checked by Django) or remove the product photo. |
 | `GET, POST catalog/wishlist/`, `DELETE catalog/wishlist/<product id>/` | logged in | Your saved products. Product lists also say `in_wishlist` for you. |
-| `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`): lines, subtotal, delivery fee (free for now), total, how to pay (on delivery) and stock problems. |
-| `GET, POST orders/` | logged in | Your orders / place an order. Django works out the total and takes the stock. Staff see all (`?status=`). |
+| `POST orders/preview/` | anyone | Prices a cart (`items: [{product, quantity}]`, optional `coupon`): lines, subtotal, discount (or why the coupon does not work), delivery fee (free for now), total, how to pay (on delivery) and stock problems. |
+| `GET, POST orders/` | logged in | Your orders / place an order (optional `coupon`). Django works out the total, takes the stock, saves each status step (`timeline`) and emails the customer. Staff see all (`?status=`). |
+| `GET, POST orders/coupons/`, `PATCH, DELETE orders/coupons/<id>/` | staff | Discount codes: percent or fixed, minimum order, cap, last day, usage limit. |
 | `PATCH orders/<id>/` | staff | Next status; only allowed steps (e.g. pending → confirmed). |
 | `POST orders/<id>/cancel/` | owner (while pending) or staff | Cancel; items go back into stock. |
-| `POST orders/track/` | anyone | Order number + email → status. |
+| `POST orders/track/` | anyone | Order number + email → status and timeline. |
 | `GET, POST requests/` | send: anyone, list: logged in | Requests: `kind` = `product` (not in the shop), `restock` (a sold-out product, with `product` id) or `custom` (own design). Yours; staff see all (`?status=`, `?kind=`). |
 | `PATCH requests/<id>/` | staff | Quote (needs a price), reject, complete, reply. |
 | `POST requests/<id>/accept/`, `decline/` | the customer who asked | Answer a quote. |
 | `GET content/faqs/`, `GET content/settings/` | anyone | FAQ entries and store settings (staff can change them). |
+| `GET content/pages/`, `GET content/pages/<slug>/` | anyone | Policy pages (Shipping, Returns, Privacy, Terms); staff can `PATCH` the title, text and "published". |
 | `GET dashboard/` | staff | Numbers for the admin dashboard and the most-wished products. |
 | `GET choices/` | anyone | Drop-down lists (materials, statuses, request types, shop sort orders) from Django. |
 
@@ -151,6 +158,22 @@ show their category icon.
 `backend/content/demo_photos/` (free stock photos, credits in `CREDITS.md`
 there). It only adds a photo to a product that has none, so photos staff
 upload are never replaced.
+
+## Emails
+
+Django emails customers when they place an order, when its status changes
+and when they ask for a password reset. Without email settings, the emails
+are printed in the backend terminal (nothing is sent), which is enough for
+development. To really send them, fill in the `EMAIL_*` lines in `.env`
+(see `.env.example`). `FRONTEND_URL` is the website address used in the links.
+
+## Animations and videos
+
+Cards and lists rise in when they appear, loading boxes shimmer and the
+current order step pulses. The first visit shows a short intro and the
+login page has a picture panel. Everything is switched off for people whose
+system asks for less motion. To use your own videos (for example made with
+Higgsfield), see [docs/videos.md](docs/videos.md).
 
 Login tokens: the access token lasts 30 minutes and the frontend renews it
 with the refresh token (7 days) by itself. Logging out blocks the refresh
