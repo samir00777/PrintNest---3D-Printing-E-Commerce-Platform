@@ -32,6 +32,21 @@ export async function register(form) {
 }
 
 /**
+ * Change the password of the logged-in user. Django logs out every other
+ * device and sends new tokens for this one, which are kept.
+ *
+ * @param {string} currentPassword
+ * @param {string} newPassword
+ * @returns {Promise<string>} Django's "Password changed." message.
+ * @throws {ApiError} 400 with field messages (wrong current password, weak new one).
+ */
+export async function changePassword(currentPassword, newPassword) {
+  const data = await api.post('/auth/change-password/', { current_password: currentPassword, new_password: newPassword });
+  saveTokens(data.access, data.refresh);
+  return data.detail;
+}
+
+/**
  * Ask Django for a new access token with the saved refresh token.
  *
  * @returns {Promise<boolean>} true if new tokens were saved.
