@@ -9,6 +9,7 @@ import { createEl } from '@shared/utils/dom.js';
 import { formatPrice } from '@shared/utils/format.js';
 import { addToCart } from '../cart-and-checkout/cart.js';
 import { ProductGrid, ProductMedia, StockBadge, restockUrl } from './product-card.js';
+import { ReviewsSection } from './reviews.js';
 import { WishlistButton } from './wishlist.js';
 
 const MAX_PER_ORDER = 100;
@@ -162,6 +163,7 @@ export function render(container, ctx) {
           ]),
           buyBox(product, announce),
         ]),
+        ReviewsSection(product, ctx),
       ];
     },
   );

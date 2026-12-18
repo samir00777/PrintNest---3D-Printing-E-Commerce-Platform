@@ -1,5 +1,6 @@
 // Product picture, badges and the product card used by the home, shop,
 // product and wishlist pages. All values (price, stock, category) come from Django.
+import { Stars } from '@shared/components/Stars.js';
 import { Button } from '@shared/components/Button.js';
 import { createEl } from '@shared/utils/dom.js';
 import { formatPrice } from '@shared/utils/format.js';
@@ -138,6 +139,8 @@ export function ProductCard(product, { announce = () => {}, onWishlistChange } =
         createEl('h3', { class: 'mt-1 text-lg leading-snug' }, [
           createEl('a', { href: productUrl(product), class: 'inline-block py-2.5 hover:text-brand-700 hover:underline', text: product.name }),
         ]),
+        // Star rating from Django (only when the product has reviews).
+        product.review_count ? Stars(product.rating_average, { count: product.review_count }) : null,
         createEl('div', { class: 'mt-auto flex flex-wrap items-center justify-between gap-2 pt-2' }, [
           createEl('p', { class: 'text-xl font-semibold tabular-nums text-ink-900', text: formatPrice(product.price) }),
           action,
