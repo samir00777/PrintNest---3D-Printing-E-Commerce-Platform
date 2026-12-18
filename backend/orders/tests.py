@@ -378,3 +378,15 @@ class CouponTests(OrderTestCase):
         self.assertEqual((made.status_code, made.data["code"]), (201, "SUMMER-20"))
         self.assertIn("value", self.staff.post("/api/orders/coupons/", {"code": "BIG", "kind": "percent", "value": "150"}, format="json").data)
         self.assertIn("code", self.staff.post("/api/orders/coupons/", {"code": "has space", "kind": "amount", "value": "5"}, format="json").data)
+
+
+class InvoiceFieldTests(OrderTestCase):
+    """Orders carry the amounts an invoice needs, worked out by Django."""
+
+    def test_items_total_discount_delivery_add_up(self):
+        """items_total - discount + delivery_fee = total."""
+        from .models import Coupon
+
+        Coupon.objects.create(code="FLAT50", kind="amount", value=50)
+        data = self.place([{"product": self.vase.pk, "quantity": 2}], coupon="FLAT50").data
+        self.assertEqual((data["items_total"], data["discount"], data["delivery_fee"], data["total"]), ("1798.00", "50.00", "0.00", "1748.00"))

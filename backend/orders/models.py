@@ -80,6 +80,11 @@ class Order(models.Model):
             self.number = new_order_number()
         super().save(*args, **kwargs)
 
+    @property
+    def items_total(self):
+        """The order lines added up (price at checkout x quantity)."""
+        return sum((item.unit_price * item.quantity for item in self.items.all()), Decimal("0"))
+
     def can_change_to(self, new_status):
         """True if the order may move from its current status to new_status."""
         return new_status in NEXT_STATUSES[self.status]

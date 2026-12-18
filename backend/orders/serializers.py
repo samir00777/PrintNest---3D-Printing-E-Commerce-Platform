@@ -26,14 +26,25 @@ class OrderSerializer(serializers.ModelSerializer):
     customer = serializers.EmailField(source="user.email", read_only=True, default=None)
     next_statuses = serializers.SerializerMethodField()
     timeline = serializers.SerializerMethodField()
+    items_total = serializers.SerializerMethodField()
+    delivery_fee = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
         fields = [
             "id", "number", "status", "status_label", "next_statuses", "customer",
             "full_name", "email", "phone", "address", "city", "postcode", "note",
-            "coupon_code", "discount", "total", "items", "timeline", "created_at", "updated_at",
+            "items_total", "coupon_code", "discount", "delivery_fee", "total",
+            "items", "timeline", "created_at", "updated_at",
         ]
+
+    def get_items_total(self, order):
+        """The lines added up, before the coupon and delivery (for invoices)."""
+        return f"{order.items_total:.2f}"
+
+    def get_delivery_fee(self, order):
+        """What delivery cost: total = items - discount + delivery."""
+        return f"{order.total - order.items_total + order.discount:.2f}"
 
     def get_timeline(self, order):
         """The order's steps with dates (see services.order_timeline)."""
