@@ -1,6 +1,7 @@
 // Track order page: order number + email -> Django (POST /api/orders/track/)
 // answers with the status. No login needed.
 import { Form } from '@shared/components/Form.js';
+import { OrderTimeline } from '@shared/components/OrderTimeline.js';
 import { StatusPill } from '@shared/components/StatusPill.js';
 import { api } from '@shared/utils/api.js';
 import { createEl } from '@shared/utils/dom.js';
@@ -14,6 +15,7 @@ function trackedOrder(order) {
       StatusPill(order.status, order.status_label),
     ]),
     createEl('p', { class: 'mt-1 text-sm text-ink-600', text: `Ordered ${formatDate(order.created_at)} · last update ${formatDate(order.updated_at)}` }),
+    OrderTimeline(order.timeline),
     createEl('ul', { class: 'mt-4 list-inside list-disc text-ink-900' }, order.items.map((item) => createEl('li', { text: `${item.quantity} × ${item.product_name}` }))),
     createEl('p', { class: 'mt-4 font-semibold', text: `Total ${formatPrice(order.total)}` }),
   ]);
@@ -31,7 +33,8 @@ export function render(container, ctx) {
 
   const form = Form({
     fields: [
-      { name: 'number', label: 'Order number', required: true, placeholder: 'PN-XXXXXXXX', helperText: 'It is in your order confirmation.' },
+      // The link in order emails fills in the number (#/track-order?number=PN-...).
+      { name: 'number', label: 'Order number', required: true, placeholder: 'PN-XXXXXXXX', helperText: 'It is in your order confirmation email.', value: ctx.query.number || '' },
       { name: 'email', label: 'Email used for the order', type: 'email', required: true, autocomplete: 'email' },
     ],
     submitText: 'Track order',
@@ -44,7 +47,7 @@ export function render(container, ctx) {
   });
 
   container.append(
-    createEl('div', { class: 'mx-auto max-w-xl' }, [
+    createEl('div', { class: 'mx-auto max-w-2xl' }, [
       createEl('h1', { class: 'text-3xl', text: 'Track order' }),
       createEl('p', { class: 'mb-6 mt-2 text-ink-600', text: 'Enter your order number and email to see where your order is.' }),
       createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, form),

@@ -4,6 +4,7 @@ import { Button } from '@shared/components/Button.js';
 import { confirmDialog } from '@shared/components/ConfirmDialog.js';
 import { EmptyState } from '@shared/components/EmptyState.js';
 import { loadInto } from '@shared/components/PageStates.js';
+import { OrderTimeline } from '@shared/components/OrderTimeline.js';
 import { StatusPill } from '@shared/components/StatusPill.js';
 import { api } from '@shared/utils/api.js';
 import { createEl } from '@shared/utils/dom.js';
@@ -40,6 +41,7 @@ function orderCard(order, notice, reload) {
       StatusPill(order.status, order.status_label),
     ]),
     createEl('p', { class: 'mt-1 text-sm text-ink-600', text: `Ordered ${formatDate(order.created_at)}` }),
+    OrderTimeline(order.timeline),
     createEl('ul', { class: 'mt-3 text-sm text-ink-900' }, order.items.map((item) =>
       createEl('li', { text: `${item.quantity} × ${item.product_name} (${formatPrice(item.line_total)})` }),
     )),
