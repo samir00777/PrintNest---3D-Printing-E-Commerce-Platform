@@ -17,7 +17,8 @@ function trackedOrder(order) {
     createEl('p', { class: 'mt-1 text-sm text-ink-600', text: `Ordered ${formatDate(order.created_at)} · last update ${formatDate(order.updated_at)}` }),
     OrderTimeline(order.timeline),
     createEl('ul', { class: 'mt-4 list-inside list-disc text-ink-900' }, order.items.map((item) => createEl('li', { text: `${item.quantity} × ${item.product_name}` }))),
-    createEl('p', { class: 'mt-4 font-semibold', text: `Total ${formatPrice(order.total)}` }),
+    Number(order.discount) > 0 ? createEl('p', { class: 'mt-4 text-sm text-success', text: `Coupon ${order.coupon_code}: - ${formatPrice(order.discount)}` }) : null,
+    createEl('p', { class: 'font-semibold', text: `Total ${formatPrice(order.total)}` }),
   ]);
 }
 

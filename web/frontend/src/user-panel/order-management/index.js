@@ -46,6 +46,7 @@ function orderCard(order, notice, reload) {
       createEl('li', { text: `${item.quantity} × ${item.product_name} (${formatPrice(item.line_total)})` }),
     )),
     createEl('div', { class: 'mt-3 flex flex-wrap items-center justify-between gap-2' }, [
+      Number(order.discount) > 0 ? createEl('p', { class: 'text-sm text-success', text: `Coupon ${order.coupon_code}: - ${formatPrice(order.discount)}` }) : null,
       createEl('p', { class: 'font-semibold', text: `Total ${formatPrice(order.total)}` }),
       cancel,
     ]),

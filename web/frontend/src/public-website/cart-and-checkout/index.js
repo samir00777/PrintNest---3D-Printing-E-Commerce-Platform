@@ -89,7 +89,8 @@ function checkoutSection(cart, onOrdered) {
     ],
     submitText: `Place order (${formatPrice(cart.total)})`,
     // Only ids and quantities are sent: Django works out the price again.
-    onSubmit: async (values) => onOrdered(await api.post('/orders/', { ...values, items: getCart() }), cart.payment_note),
+    // The coupon is checked again by Django; if it stopped working, the form shows why.
+    onSubmit: async (values) => onOrdered(await api.post('/orders/', { ...values, items: getCart(), coupon: cart.coupon?.code || '' }), cart.payment_note),
   });
   return createEl('div', { class: 'rounded-card bg-white p-6 shadow-soft' }, [
     createEl('h2', { class: 'mb-4 text-xl', text: 'Delivery details' }),
@@ -99,6 +100,50 @@ function checkoutSection(cart, onOrdered) {
       cart.payment_note,
     ]),
     form,
+  ]);
+}
+
+// The coupon code typed in the cart, kept while the visitor moves around the site.
+const COUPON_KEY = 'printnest.coupon';
+const savedCoupon = () => sessionStorage.getItem(COUPON_KEY) || '';
+const saveCoupon = (code) => (code ? sessionStorage.setItem(COUPON_KEY, code) : sessionStorage.removeItem(COUPON_KEY));
+
+/**
+ * "Have a coupon?" box: shows the applied coupon from Django, or why it
+ * doesn't work, and lets the visitor apply or remove a code.
+ *
+ * @param {Object} cart - Cart preview from Django (coupon, coupon_error).
+ * @param {function(string): void} onCode - Called with the new code ('' = remove).
+ * @returns {HTMLElement}
+ */
+function couponBox(cart, onCode) {
+  if (cart.coupon) {
+    return createEl('div', { class: 'flex flex-wrap items-center justify-between gap-2 rounded-btn bg-success/10 px-3 py-2 text-sm' }, [
+      createEl('p', { class: 'flex items-center gap-2 font-medium text-success' }, [
+        createEl('i', { class: 'bi bi-ticket-perforated', 'aria-hidden': 'true' }),
+        createEl('span', { text: `${cart.coupon.code} applied${cart.coupon.description ? `: ${cart.coupon.description}` : ''}` }),
+      ]),
+      Button({ label: 'Remove', variant: 'ghost', size: 'sm', ariaLabel: `Remove coupon ${cart.coupon.code}`, onClick: () => onCode('') }),
+    ]);
+  }
+  const input = createEl('input', {
+    id: 'coupon-code', name: 'coupon', autocomplete: 'off', maxlength: 30, value: savedCoupon(),
+    class: 'min-h-11 min-w-0 flex-1 rounded-btn border border-line bg-white px-3 uppercase',
+    'aria-describedby': cart.coupon_error ? 'coupon-error' : false,
+    'aria-invalid': cart.coupon_error ? 'true' : false,
+  });
+  const form = createEl('form', { class: 'flex gap-2', novalidate: true }, [
+    input,
+    Button({ label: 'Apply', type: 'submit', variant: 'secondary' }),
+  ]);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    onCode(input.value.trim());
+  });
+  return createEl('div', {}, [
+    createEl('label', { for: 'coupon-code', class: 'mb-1 block text-sm font-medium', text: 'Have a coupon?' }),
+    form,
+    cart.coupon_error ? createEl('p', { id: 'coupon-error', role: 'alert', class: 'mt-1 text-sm text-danger', text: cart.coupon_error }) : null,
   ]);
 }
 
@@ -140,6 +185,7 @@ export function render(container, ctx) {
     // Stop first: otherwise emptying the cart reloads it and hides the thank-you.
     stopWatching();
     clearCart();
+    saveCoupon('');
     body.replaceChildren(orderPlaced(order, paymentNote));
   };
 
@@ -155,18 +201,23 @@ export function render(container, ctx) {
     return createEl('div', { class: 'grid items-start gap-6 lg:grid-cols-[1fr_24rem]' }, [
       createEl('section', { 'aria-label': 'Items', class: 'rounded-card bg-white px-6 py-2 shadow-soft' }, [
         createEl('ul', {}, cart.lines.map(cartLine)),
-        // All three amounts are worked out by Django.
+        // All the amounts are worked out by Django.
         createEl('dl', { class: 'border-t border-line py-4' }, [
           summaryRow('Items', formatPrice(cart.subtotal)),
+          cart.coupon && Number(cart.discount) > 0 ? summaryRow(`Coupon ${cart.coupon.code}`, `- ${formatPrice(cart.discount)}`, 'text-success') : null,
           summaryRow('Delivery', Number(cart.delivery_fee) === 0 ? 'Free' : formatPrice(cart.delivery_fee)),
           summaryRow('Total', formatPrice(cart.total), 'mt-2 text-lg font-semibold text-ink-900'),
         ]),
+        createEl('div', { class: 'border-t border-line py-4' }, couponBox(cart, (code) => {
+          saveCoupon(code);
+          load();
+        })),
       ]),
       checkoutSection(cart, showOrdered),
     ]);
   };
 
-  const load = () => loadInto(body, ctx, () => api.post('/orders/preview/', { items: getCart() }, { auth: false }), draw);
+  const load = () => loadInto(body, ctx, () => api.post('/orders/preview/', { items: getCart(), coupon: savedCoupon() }, { auth: false }), draw);
 
   // Any change to the cart (+, -, Remove) asks Django for the new prices.
   const stopWatching = onCartChange(() => load());
