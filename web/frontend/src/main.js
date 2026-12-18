@@ -7,6 +7,7 @@
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './styles/tailwind.css';
 import '@shared/styles/base.scss';
+import '@shared/styles/motion.scss';
 import './styles/app.scss';
 
 import { configureApi } from '@shared/utils/api.js';
@@ -18,6 +19,7 @@ import { createRouter } from '@shared/utils/router.js';
 // Shop (public website)
 import { cartCount, onCartChange } from './public-website/cart-and-checkout/cart.js';
 import { render as renderCart } from './public-website/cart-and-checkout/index.js';
+import { showIntroOnce } from './public-website/common/intro.js';
 import { createLayout as createSiteLayout } from './public-website/common/layout.js';
 import { renderNotFound as renderSiteNotFound } from './public-website/common/not-found.js';
 import { render as renderFaq } from './public-website/content-and-faq/index.js';
@@ -175,3 +177,6 @@ configureApi({
 });
 
 router.start();
+
+// The welcome animation, once per browser, on the shop (never in the admin).
+if (!isAdminPath(router.getPath())) showIntroOnce();

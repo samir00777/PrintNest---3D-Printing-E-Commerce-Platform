@@ -118,7 +118,7 @@ export function ProductCard(product, { announce = () => {}, onWishlistChange } =
     'article',
     {
       class:
-        'group flex flex-col overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg',
+        'pn-reveal group flex flex-col overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg',
     },
     [
       // overflow-hidden keeps the 4:3 box: a tall photo would stretch it otherwise.

@@ -109,7 +109,7 @@ const categoryTiles = (categories) =>
     'ul',
     { class: 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4' },
     categories.map((c) =>
-      createEl('li', {}, [
+      createEl('li', { class: 'pn-reveal' }, [
         createEl('a', { href: `#/shop?category=${encodeURIComponent(c.slug)}`, class: 'group block overflow-hidden rounded-card bg-white shadow-soft ring-1 ring-line/70 transition hover:-translate-y-0.5 hover:shadow-lg' }, [
           // A photo from the category (chosen by Django), or the category icon art.
           createEl(
